@@ -22,7 +22,7 @@
 <form method="post" action="{{ url_for('resume_upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <label>{{ 'Replace your resume' if has_resume else 'Upload your resume' }} (PDF, max 5 MB)</label><input type="file" name="resume" accept="application/pdf" required>
 <p><button class="btn sm">Upload</button></p></form>
-<p class="meta">Saved on this computer for now. Live applications still use the public resume URL above.</p></div>
+<p class="meta">{% if storage_remote %}Stored privately. A temporary link is created when you apply, so only Tsenta can download it.{% else %}Saved on this computer only. Live applications need online storage or the public resume URL above.{% endif %}</p></div>
 {% if gmail %}<div class="card"><h2>Gmail for verification codes</h2>
 <p class="meta">Many employers email a code during application. Connecting <b>{{ user.email }}</b> lets Tsenta read your email for those codes. You can disconnect at any time.</p>
 {% if gmail.error %}<div class="flash error">{{ gmail.error }}</div>

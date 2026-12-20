@@ -124,13 +124,17 @@ def profile():
             gmail = apify.gmail_status(f"u{uid()}")
         except apify.ApifyError as e:
             gmail = {"error": str(e)}
-    return render_template("profile.html", gmail=gmail, has_resume=resume.exists(uid()))
+    u = d.execute("SELECT resume_stored FROM users WHERE id=?", (uid(),)).fetchone()
+    has = bool(u["resume_stored"]) or (not resume.remote() and resume.exists_local(uid()))
+    return render_template("profile.html", gmail=gmail, has_resume=has, storage_remote=resume.remote())
 
 
 @app.post("/resume")
 @login_required
 def resume_upload():
     err = resume.save(uid(), request.files.get("resume"))
+    if not err:
+        d = dbm.get_db(); d.execute("UPDATE users SET resume_stored=1 WHERE id=?", (uid(),)); d.commit()
     flash(err or "Resume uploaded.", "error" if err else "ok")
     return redirect(url_for("profile"))
 
@@ -138,15 +142,19 @@ def resume_upload():
 @app.get("/resume")
 @login_required
 def resume_download():  # only ever the signed-in user's own file
-    if not resume.exists(uid()):
+    if resume.remote():
+        link = resume.signed_url(uid(), 60)  # a one-minute link to the private file
+        return redirect(link) if link else redirect(url_for("profile"))
+    if not resume.exists_local(uid()):
         return redirect(url_for("profile"))
-    return send_file(resume.path_for(uid()), mimetype="application/pdf", as_attachment=True, download_name="resume.pdf")
+    return send_file(resume.local_path(uid()), mimetype="application/pdf", as_attachment=True, download_name="resume.pdf")
 
 
 @app.post("/resume/delete")
 @login_required
 def resume_delete():
     resume.delete(uid()); flash("Resume deleted.", "ok")
+    d = dbm.get_db(); d.execute("UPDATE users SET resume_stored=0 WHERE id=?", (uid(),)); d.commit()
     return redirect(url_for("profile"))
 
 
@@ -226,8 +234,11 @@ def apply():
     if (p := profile_problem(u)):
         flash(p, "error"); return redirect(url_for("profile"))
     sandbox = not live_allowed()
-    if not sandbox and not u["resume_url"]:
-        flash("Add a public resume URL to your profile for live applications.", "error"); return redirect(url_for("profile"))
+    resume_link = u["resume_url"]
+    if not sandbox and u["resume_stored"] and resume.remote():
+        resume_link = resume.signed_url(uid()) or resume_link  # temporary link to the private file
+    if not sandbox and not resume_link:
+        flash("Upload your resume (or add a public resume URL) on your profile for live applications.", "error"); return redirect(url_for("profile"))
     if not sandbox and hasattr(apify, "gmail_status"):  # live applications need the verification codes
         try:
             connected = apify.gmail_status(f"u{uid()}")["connected"]
@@ -251,7 +262,7 @@ def apply():
     run_input = {"mode": "apply", "sandbox": sandbox, "jobUrls": [url], "candidate": candidate_of(u),
                  "candidateId": f"u{uid()}", "reviewBeforeSubmit": True, "waitMinutes": 4}
     if not sandbox:
-        run_input["resumeUrl"] = u["resume_url"]
+        run_input["resumeUrl"] = resume_link
     try:
         run = apify.start_run(run_input, float(os.environ.get("MAX_CHARGE_APPLY_USD", "0.50")))
         d.execute("UPDATE applications SET run_id=? WHERE id=?", (run["id"], app_id))

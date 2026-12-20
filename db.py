@@ -35,6 +35,8 @@ def init_db(path="app.db"):
     for col in ("auth_us", "needs_sponsor"):       # '' = unknown, 'yes', 'no'
         if col not in have:
             c.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT DEFAULT ''")
+    if "resume_stored" not in have:
+        c.execute("ALTER TABLE users ADD COLUMN resume_stored INTEGER DEFAULT 0")
     c.commit(); c.close()
 
 def balance(db, uid):
