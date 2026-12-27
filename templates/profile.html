@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block title %}Profile{% endblock %}{% block body %}
-<div class="card"><h2>Your profile</h2><p class="meta">Tsenta fills forms only from what you give here. It never invents answers.</p>
+<div class="ptabs">{% for k, n in [('resume','Resume'),('cover','Cover letter'),('details','Profile details')] %}<a class="ptab {{ 'on' if tab==k }}" href="{{ url_for('profile', tab=k) }}">{{ n }}</a>{% endfor %}</div>
+{% if tab=='details' %}<div class="card"><h2>Your profile</h2><p class="meta">We fill application forms only from what you give here. We never invent answers.</p>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><div class="row">
 <div><label>First name</label><input name="first_name" value="{{ user.first_name }}" required></div>
 <div><label>Last name</label><input name="last_name" value="{{ user.last_name }}" required></div>
@@ -12,22 +13,56 @@
 <option value="yes" {{ 'selected' if user.auth_us=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.auth_us=='no' }}>No</option></select></div>
 <div><label>Need visa sponsorship?</label><select name="needs_sponsor"><option value="">Prefer to answer per job</option>
 <option value="yes" {{ 'selected' if user.needs_sponsor=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.needs_sponsor=='no' }}>No</option></select></div></div>
-<label>Public resume URL (HTTPS PDF, max 5 MB). Needed only for live mode</label>
+<label>Public resume URL (HTTPS PDF, max 5 MB). Needed only if you don't upload a resume below</label>
 <input name="resume_url" value="{{ user.resume_url }}" placeholder="https://...">
-<p class="meta">Tsenta applies to US jobs and needs a real US ZIP. Only answer the two questions above if you are sure: they go on real forms.</p>
-<button class="btn">Save profile</button></form></div>
-<div class="card"><h2>Resume</h2>
-{% if has_resume %}<p><span class="badge submitted">UPLOADED</span> <a href="{{ url_for('resume_download') }}">Download</a></p>
-<form method="post" action="{{ url_for('resume_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red sm">Delete</button></form>{% endif %}
+<h3 class="sec">Job preferences</h3><p class="meta">Used to pick your top matches on the dashboard.</p>
+<div class="row">
+<div><label>Roles you want (comma separated)</label><input name="roles" value="{{ user.roles or '' }}" placeholder="software engineer, data analyst"></div>
+<div><label>Preferred locations</label><input name="locations" value="{{ user.locations or '' }}" placeholder="Remote, New York, Texas"></div>
+<div><label>Level</label><select name="seniority"><option value="">Any</option>{% for k, t in levels %}<option value="{{ k }}" {{ 'selected' if user.seniority==k }}>{{ t }}</option>{% endfor %}</select></div>
+<div><label>Minimum yearly salary (USD)</label><input name="salary_min" type="number" min="0" value="{{ user.salary_min or '' }}"></div></div>
+<label>Words to avoid in job titles (comma separated)</label><input name="avoid" value="{{ user.avoid or '' }}" placeholder="senior, manager">
+<label>Skills (comma separated)</label><textarea name="skills" placeholder="Python, SQL, React">{{ user.skills or '' }}</textarea>
+<h3 class="sec">Work history</h3><p class="meta">Optional. Only what is true. Use months like 2024-06. Leave "End" empty if it is your current job.</p>
+{% for w in work %}{% set i = loop.index0 %}<div class="row">
+<div><label>Employer</label><input name="work{{ i }}_employer" value="{{ w.employer or '' }}"></div>
+<div><label>Title</label><input name="work{{ i }}_title" value="{{ w.title or '' }}"></div>
+<div><label>Start</label><input name="work{{ i }}_start" value="{{ w.start or '' }}" placeholder="2024-06" pattern="\d{4}-\d{2}"></div>
+<div><label>End</label><input name="work{{ i }}_end" value="{{ w.end or '' }}" placeholder="2025-01" pattern="\d{4}-\d{2}"></div>
+<div><label>Location</label><input name="work{{ i }}_location" value="{{ w.location or '' }}"></div>
+<div><label>What you did</label><input name="work{{ i }}_description" value="{{ w.description or '' }}"></div></div>{% endfor %}
+<h3 class="sec">Education</h3>
+{% for e in edu %}{% set i = loop.index0 %}<div class="row">
+<div><label>School</label><input name="edu{{ i }}_school" value="{{ e.school or '' }}"></div>
+<div><label>Degree</label><input name="edu{{ i }}_degree" value="{{ e.degree or '' }}"></div>
+<div><label>Field</label><input name="edu{{ i }}_field" value="{{ e.field or '' }}"></div>
+<div><label>Start</label><input name="edu{{ i }}_start" value="{{ e.start or '' }}" placeholder="2022-08" pattern="\d{4}-\d{2}"></div>
+<div><label>End</label><input name="edu{{ i }}_end" value="{{ e.end or '' }}" placeholder="2026-05" pattern="\d{4}-\d{2}"></div></div>{% endfor %}
+<p class="meta">We apply to US jobs and need a real US ZIP. Only answer the work-authorization questions if you are sure: they go on real forms.</p>
+<div class="savebar"><span class="meta">Your answers are only used to fill applications. We never invent details.</span><button class="btn">Save profile</button></div></form></div>
+{% endif %}{% if tab=='resume' %}
+<div class="rgrid"><div class="card"><h2>Your resume</h2>
+{% if has_resume %}<p><span class="badge submitted">UPLOADED</span></p>
+<p style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm ghost" href="{{ url_for('resume_download') }}">Download</a>
+<a class="btn sm ghost" href="{{ url_for('resume_view') }}" target="_blank" rel="noopener noreferrer">Open full size</a></p>
+<form method="post" action="{{ url_for('resume_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red xs">Delete resume</button></form><hr class="sep">{% endif %}
 <form method="post" action="{{ url_for('resume_upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <label>{{ 'Replace your resume' if has_resume else 'Upload your resume' }} (PDF, max 5 MB)</label><input type="file" name="resume" accept="application/pdf" required>
-<p><button class="btn sm">Upload</button></p></form>
-<p class="meta">{% if storage_remote %}Stored privately. A temporary link is created when you apply, so only Tsenta can download it.{% else %}Saved on this computer only. Live applications need online storage or the public resume URL above.{% endif %}</p></div>
+<p><button class="btn sm">{{ 'Replace' if has_resume else 'Upload' }}</button></p></form>
+<p class="meta">{% if storage_remote %}Stored privately. A temporary link is created when you apply, so only our application service can download it.{% else %}Saved on this computer only. Live applications need online storage or the public resume URL in your details.{% endif %}</p></div>
+<div class="card preview">{% if has_resume %}<iframe src="{{ url_for('resume_view') }}#toolbar=0&navpanes=0" title="Resume preview"></iframe>
+{% else %}<div class="empty"><b>No resume yet</b><span>Upload a PDF and a preview appears here.</span></div>{% endif %}</div></div>
+{% endif %}{% if tab=='cover' %}
+<div class="card"><h2>Cover letter</h2><p class="meta">Write a short, truthful letter about yourself. Keep it general so it works for many jobs.</p>
+<form method="post" action="{{ url_for('cover_save') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<textarea name="cover_letter" rows="14" maxlength="4000" placeholder="Dear hiring team, …">{{ user.cover_letter or '' }}</textarea>
+<div class="savebar"><span class="meta">Saved to your profile. It is not sent to employers yet: this will be used once cover letters are supported for applications.</span><button class="btn">Save letter</button></div></form></div>
+{% endif %}{% if tab=='details' %}
 {% if gmail %}<div class="card"><h2>Gmail for verification codes</h2>
-<p class="meta">Many employers email a code during application. Connecting <b>{{ user.email }}</b> lets Tsenta read your email for those codes. You can disconnect at any time.</p>
+<p class="meta">Many employers email a code during application. Connecting <b>{{ user.email }}</b> lets IIT Mentors read your email for those codes, through our application partner Tsenta (Google will show their name on the consent screen). You can disconnect at any time.</p>
 {% if gmail.error %}<div class="flash error">{{ gmail.error }}</div>
 {% elif gmail.connected %}<p><span class="badge submitted">CONNECTED</span> {{ gmail.emailAddress or '' }}</p>
 <form method="post" action="{{ url_for('gmail_action', action='disconnect') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red sm">Disconnect</button></form>
 {% else %}<p><span class="badge gmail_required">{{ 'EXPIRED' if gmail.status=='expired' else 'NOT CONNECTED' }}</span></p>
 <form method="post" action="{{ url_for('gmail_action', action='connect') }}" target="_blank"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm">Connect Gmail</button></form>
-<p class="meta">Opens in a new tab. When you finish, refresh this page.</p>{% endif %}</div>{% endif %}{% endblock %}
+<p class="meta">Opens in a new tab. When you finish, refresh this page.</p>{% endif %}</div>{% endif %}{% endif %}{% endblock %}

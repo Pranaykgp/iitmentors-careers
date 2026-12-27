@@ -58,3 +58,11 @@ screening questions, refunds, duplicate-apply block, Gmail connect link, resume 
 ## Files
 `app.py` routes and credit logic · `tsenta_client.py` Tsenta API · `apify_client.py` Apify route and mock · `db.py` SQLite ·
 `security.py` CSRF/rate limit/secret key · `resume.py` resume storage · `templates/`, `static/style.css` UI.
+
+## Dashboard, tracker and settings
+
+- **Dashboard**: top job matches (our own rule-based fit score from your preferences), "Apply to selected" (up to 5, one consent, each still reviewed before sending), status tabs and company search.
+- **Browse jobs**: filters for level, field, state, city, salary, posted date; Pass hides a job.
+- **Tracker**: Applied / Interviewing / Offer / Rejected / Ghosted. Moving a card only changes your board.
+- **Profile**: preferences, skills, work history, education. **Settings**: daily limit, delete account (also erases data at the application partner).
+- Not built: Networking (no data source in the partner API) and scheduled auto-apply (needs an always-on server and carries real-money risk). Interview section skipped as requested.

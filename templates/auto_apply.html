@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block title %}Auto Apply{% endblock %}{% block body %}
+<div class="card"><span class="pill"><span class="dot"></span>Coming soon</span>
+<h2 style="margin-top:10px">Set your filters once</h2>
+<p class="meta">Save your lanes, run times and daily limit now. <b>Nothing is applied automatically yet</b>: no job is sent and no credit is spent from this page. Until it launches, use "Preview" to see which real jobs your lanes would pick, and apply from the dashboard.</p></div>
+<div class="split rev"><section>
+<div class="sechead"><h2>Lanes</h2><span class="meta">{{ lanes|length }} of {{ max_lanes }}</span></div>
+{% for l in lanes %}<form method="post" action="{{ url_for('lane_save') }}" class="card"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ l.id }}">
+<div class="row"><div><label>Lane name</label><input name="name" value="{{ l.name }}" placeholder="e.g. Software roles"></div>
+<div><label>Roles (blank = your profile roles)</label><input name="roles" value="{{ l.roles }}"></div>
+<div><label>Level</label><select name="seniority"><option value="">Any</option>{% for k, t in levels %}<option value="{{ k }}" {{ 'selected' if l.seniority==k }}>{{ t }}</option>{% endfor %}</select></div>
+<div><label>Workplace</label><select name="workplace"><option value="">Any</option>{% for w in ['REMOTE','HYBRID','ONSITE'] %}<option {{ 'selected' if l.workplace==w }}>{{ w }}</option>{% endfor %}</select></div>
+<div><label>Minimum match</label><select name="min_quality">{% for v, t in quality %}<option value="{{ v }}" {{ 'selected' if l.min_quality==v }}>{{ t }}</option>{% endfor %}</select></div></div>
+<label class="consent"><input type="checkbox" name="active" value="1" {{ 'checked' if l.active }}> Active</label>
+<p style="display:flex;gap:10px"><button class="btn sm">Save lane</button>
+<button class="btn red sm" formaction="{{ url_for('lane_delete') }}" formnovalidate>Delete</button></p></form>{% endfor %}
+{% if lanes|length < max_lanes %}<form method="post" action="{{ url_for('lane_save') }}" class="card" style="border-style:dashed"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<h3 style="margin-top:0">+ Add a lane for another kind of role</h3><div class="row">
+<div><label>Lane name</label><input name="name" placeholder="e.g. Data roles"></div><div><label>Roles</label><input name="roles" placeholder="data analyst"></div>
+<div><label>Level</label><select name="seniority"><option value="">Any</option>{% for k, t in levels %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+<div><label>Workplace</label><select name="workplace"><option value="">Any</option>{% for w in ['REMOTE','HYBRID','ONSITE'] %}<option>{{ w }}</option>{% endfor %}</select></div>
+<div><label>Minimum match</label><select name="min_quality">{% for v, t in quality %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></div></div>
+<input type="hidden" name="active" value="1"><button class="btn sm">Add lane</button></form>{% endif %}
+</section><aside>
+<div class="card"><h3 style="margin-top:0">Run times</h3>{% set ts = (u.run_times or '').split(',') %}
+<form method="post" action="{{ url_for('run_times_save') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><div class="trio">
+{% for i in range(4) %}<input type="time" name="t{{ i }}" value="{{ ts[i] if i < ts|length else '' }}">{% endfor %}</div>
+<button class="btn xs ghost">Save times</button></form><p class="meta">When automatic runs launch, they will check for matches at these times (up to 4 a day).</p></div>
+<div class="card"><h3 style="margin-top:0">Shared daily cap</h3><b>{{ used_today }} / {{ u.daily_cap or 10 }}</b> used today
+<p class="meta">All lanes share this limit, best matches first. Change it in <a href="{{ url_for('settings', s='apply') }}">Settings</a>.</p></div>
+<div class="card"><h3 style="margin-top:0">Preview</h3><p class="meta">See which real jobs your active lanes would pick. This only searches; it never applies.</p>
+<form method="post" action="{{ url_for('auto_preview') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm">Preview matches</button></form></div>
+</aside></div>
+{% if preview %}<div class="card"><h2>What your lanes would pick</h2>
+{% for e in preview.errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+<table><tr><th>Match</th><th>Job</th><th>Lane</th></tr>{% for j in preview.jobs %}<tr><td><b>{{ j.score }}%</b> {{ j.fit }}</td><td><a href="{{ j.url }}" target="_blank" rel="noopener noreferrer">{{ j.title }}</a><div class="meta">{{ j.companyName }}</div></td><td>{{ j.lane }}</td></tr>
+{% else %}<tr><td colspan="3" class="meta">Nothing matched at this quality level.</td></tr>{% endfor %}</table></div>{% endif %}{% endblock %}

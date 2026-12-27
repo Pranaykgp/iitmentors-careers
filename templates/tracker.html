@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Tracker{% endblock %}{% block body %}
+<div class="card"><h2>Application tracker</h2>
+<p class="meta">Applications sent here appear automatically. Add ones you sent elsewhere. Moving a card only changes this board; no employer is contacted.</p>
+<form method="post" action="{{ url_for('tracker_add') }}" class="row" style="align-items:end"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<div><label>Company</label><input name="company" required></div><div><label>Job title</label><input name="title" required></div>
+<div><label>Link (optional)</label><input name="url" placeholder="https://"></div>
+<div><label>Stage</label><select name="stage">{% for k, t in stages %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+<div><button class="btn sm">Add</button></div></form></div>
+<div class="board">{% for k, t in stages %}<div class="col"><h3>{{ t }} · {{ cols[k]|length }}</h3>
+{% for c in cols[k] %}<div class="kcard"><b>{{ c.title }}</b>{{ c.company }}<br><span class="meta">{{ c.date }}{{ ' · added by you' if c.kind=='manual' }}</span>
+{% if c.url %}<br><a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">Posting</a>{% endif %}
+<form method="post" action="{{ url_for('tracker_move') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="kind" value="{{ c.kind }}"><input type="hidden" name="id" value="{{ c.id }}">
+<select name="stage" onchange="this.form.submit()">{% for k2, t2 in stages %}<option value="{{ k2 }}" {{ 'selected' if k2==k }}>{{ t2 }}</option>{% endfor %}</select></form>
+{% if c.kind=='manual' %}<form method="post" action="{{ url_for('tracker_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn red xs">Remove</button></form>{% endif %}</div>{% endfor %}</div>{% endfor %}</div>{% endblock %}

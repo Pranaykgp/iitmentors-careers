@@ -35,7 +35,7 @@ def _call(method, path, body=None, headers=None, tries=1):
             break
         except requests.RequestException as e:
             if attempt == tries - 1:
-                raise ApifyError(f"Could not reach Tsenta: {type(e).__name__}")
+                raise ApifyError("Could not reach the application service. Try again.")
     if not r.ok:
         try:
             err = r.json()
@@ -43,7 +43,7 @@ def _call(method, path, body=None, headers=None, tries=1):
             msg = (err.get("message") or err.get("code")) if isinstance(err, dict) else str(err)
         except ValueError:
             msg = r.text[:200]
-        raise ApifyError(f"Tsenta {r.status_code}: {msg}", r.status_code)
+        raise ApifyError(f"Error {r.status_code}: {msg}", r.status_code)
     return r.json() if r.content else None
 
 
@@ -65,7 +65,7 @@ def start_run(run_input, max_charge=None):
         res = _call("POST", "/applications", tries=2,  # same key on retry: never applies twice
                     headers={"Idempotency-Key": str(uuid.uuid4())},
                     body={"externalUserId": member, "jobUrl": run_input["jobUrls"][0],
-                          "candidate": cand, "reviewBeforeSubmit": True})
+                          "candidate": cand, "reviewBeforeSubmit": run_input.get("reviewBeforeSubmit", True) is not False})
         run_id = res["applicationId"]
     else:  # decision on an application that is waiting
         app_id, head = run_input["applicationId"], {"X-Tsenta-Member": member}
@@ -126,9 +126,12 @@ def search_jobs(run_input, max_charge=None):
     """Same input as the Apify search actor; returns a list of job dicts (title, companyName, url, ...)."""
     params = {"postedWithinDays": run_input.get("postedWithinDays", 7), "canApply": "true"}
     for ours, theirs in (("query", "q"), ("country", "country"), ("workplaceType", "workplaceType"),
-                         ("sponsorship", "sponsorship")):
+                         ("sponsorship", "sponsorship"), ("jobType", "jobType"), ("roleFamily", "roleFamily"),
+                         ("state", "state"), ("city", "city"), ("employmentType", "employmentType")):
         if run_input.get(ours):
             params[theirs] = run_input[ours]
+    if run_input.get("salaryMin"):  # the database wants the currency and period with any pay bound
+        params.update(salaryMin=int(run_input["salaryMin"]), salaryCurrency="USD", salaryPeriod="yearly")
     if run_input.get("onlyH1bEmployers"):
         params["employerH1b"] = "true"
     key = tuple(sorted(params.items()))
@@ -137,9 +140,9 @@ def search_jobs(run_input, max_charge=None):
         return hit[1]
     usage = catalog_usage()
     if not usage.get("enabled"):
-        raise ApifyError("Tsenta has not switched on job database access for this account yet", 403)
+        raise ApifyError("Job search is not available yet", 403)
     if usage["remaining"] < 1:
-        raise ApifyError("The job search quota is used up", 429)
+        raise ApifyError("Job search is temporarily unavailable", 429)
     want = min(MAX_PER_SEARCH, run_input.get("maxJobs", MAX_PER_SEARCH), usage["remaining"])
     jobs, cursor = [], None
     for _ in range(MAX_PAGES):  # a page covers one slice of the time window, so many pages are nearly empty
@@ -175,3 +178,12 @@ def gmail_link(member, email):
 
 def gmail_disconnect(member):
     _call("DELETE", f"/users/{member}/gmail", headers=_member_headers(member))
+
+
+def delete_user(member):
+    """Erase the member at Tsenta: revokes their Gmail, deletes their inbox and application password."""
+    try:
+        _call("DELETE", f"/users/{member}", headers=_member_headers(member))
+    except ApifyError as e:
+        if e.status != 404:  # a member Tsenta never saw is already gone
+            raise

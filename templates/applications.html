@@ -5,7 +5,11 @@
 {% if r.error %}<div class="meta">Reason: {{ r.error }}</div>{% endif %}
 {% if r.status=='gmail_required' %}<div class="meta">Connect Gmail so we can read the employer's verification code.
 {% if d.gmailConnectUrl %}<a href="{{ d.gmailConnectUrl }}" target="_blank" rel="noopener noreferrer">Connect Gmail</a>{% endif %}</div>{% endif %}
-{% if r.refunded %}<div class="meta">Credit refunded.</div>{% endif %}</div>
+{% if r.refunded %}<div class="meta">Credit refunded.</div>{% endif %}
+{% if r.status=='failed' and r.error and 'stop for review' in r.error %}<form method="post" action="{{ url_for('apply') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="job_url" value="{{ r.job_url }}"><input type="hidden" name="title" value="{{ r.job_title }}"><input type="hidden" name="company" value="{{ r.company }}"><input type="hidden" name="no_review" value="1">
+<label class="consent"><input type="checkbox" name="consent" value="1"> I understand this application will be sent to {{ r.company or 'the employer' }} immediately, without my reviewing the answers first.</label>
+<button class="btn xs dark">Apply without review · 1 credit</button></form>{% endif %}</div>
 <div style="text-align:right"><span class="badge {{ r.status }}">{{ r.status.replace('_',' ')|upper }}</span>
 {% if r.status=='needs_review' %}<p><a class="btn sm" href="{{ url_for('review_form', aid=r.id) }}">Review &amp; submit</a></p>{% endif %}</div></div>
 {% else %}<p>No applications yet. <a href="{{ url_for('jobs') }}">Find jobs</a></p>{% endfor %}</div>

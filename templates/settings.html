@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}Settings{% endblock %}{% block body %}
+<div class="split"><aside class="side"><h3>Settings</h3><p class="meta">Manage your account and integrations</p>
+{% for k, t in [('apply','Apply settings'),('email','Email integrations'),('billing','Plans & billing'),('account','Account')] %}<a class="{{ 'on' if sec==k }}" href="{{ url_for('settings', s=k) }}">{{ t }}</a>{% endfor %}
+<a href="{{ url_for('profile') }}">Profile & resume</a></aside>
+<section class="card">
+{% if sec=='apply' %}<h2>Apply settings</h2><p class="meta">How your applications are submitted</p>
+<div class="setrow"><div><b>Review before submit</b><div class="meta">Every application pauses so you can check and edit the answers before it is sent. This is always on.</div></div><span class="badge submitted">ALWAYS ON</span></div>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<div class="setrow"><div><b>Daily application limit</b><div class="meta">No more than this many applications start per day (1 to 50).</div></div>
+<input name="daily_cap" type="number" min="1" max="50" value="{{ u.daily_cap or 10 }}" style="max-width:100px"></div>
+<p><button class="btn sm">Save</button></p></form>
+{% elif sec=='email' %}<h2>Email integrations</h2><p class="meta">Capture verification codes and links from your job applications.</p>
+<p>Gmail is managed on your <a href="{{ url_for('profile') }}">profile page</a>. Only job-related emails are used, and you can disconnect at any time.</p>
+{% elif sec=='billing' %}<h2>Plans &amp; billing</h2><p class="meta">Pay only for applications you send. 1 credit = 1 application. Failed or rejected applications are refunded.</p>
+<div class="row">{% for n, price, c in packs %}<div class="pack"><div>{{ n }}</div><b>₹{{ price }}</b><div class="meta">{{ c }} applications</div></div>{% endfor %}</div>
+<p><a class="btn sm" href="{{ url_for('credits') }}">Credits &amp; history</a></p>
+{% else %}<h2>Account</h2><p class="meta">Signed in as <b>{{ u.email }}</b></p>
+<div class="danger" style="border:1px solid #fecaca;border-radius:14px;padding:16px"><h3 style="margin-top:0">Delete my account</h3>
+<p class="meta">Erases your profile, resume, applications and credits here, and your Gmail access, inbox and saved passwords at our application partner. Applications already sent can't be recalled. This can't be undone.</p>
+<form method="post" action="{{ url_for('delete_account') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Type your email to confirm</label><input name="confirm" autocomplete="off" required><p><button class="btn red sm">Delete everything</button></p></form></div>{% endif %}
+</section></div>{% endblock %}

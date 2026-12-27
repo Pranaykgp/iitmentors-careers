@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "_card.html" import jobcard %}{% block title %}Dashboard{% endblock %}{% block body %}
+{% set checks = [user.first_name, user.phone, user.zip, user.roles, user.skills, user.resume_stored, (user.work_json or '')|length > 2] %}
+{% set pct = ((checks|select|list|length) * 100 / checks|length)|round|int %}
+<section class="welcome"><div><h2>Welcome back, {{ user.first_name or 'there' }}</h2>
+<p>{% if counts.needs %}You have <b>{{ counts.needs }}</b> application{{ 's' if counts.needs>1 }} waiting for your review.{% elif matches %}We found <b>{{ matches|length }}</b> jobs that fit you. Pick the ones you like.{% else %}Set your preferences and we'll find jobs that fit you.{% endif %}</p>
+<p class="acts"><a class="btn sm" href="{{ url_for('jobs') }}">Browse jobs</a>{% if counts.needs %}<a class="btn sm ghost" href="{{ url_for('dashboard', tab='needs') }}">Review now</a>{% endif %}</p></div>
+<a class="complete" href="{{ url_for('profile') }}"><div class="ring big" style="--p:{{ pct }};--c:{{ '#16a34a' if pct>=80 else '#f59e0b' }}"><b>{{ pct }}%</b></div><span>Profile {{ 'complete' if pct==100 else 'strength' }}<small>{{ 'Looking good' if pct>=80 else 'Add more to improve matches' }}</small></span></a></section>
+<div class="stats">
+ <div class="stat"><b>{{ bal }}</b><span>credits left</span></div>
+ <div class="stat"><b>{{ counts.submitted }}</b><span>submitted</span></div>
+ <div class="stat"><b>{{ counts.progress }}</b><span>in flight</span></div>
+ <div class="stat"><b>{{ counts.needs }}</b><span>need you</span></div>
+ <div class="stat"><b>{{ cap }}</b><span>daily limit</span></div>
+</div>
+<div class="sechead"><h2>Top job matches</h2>
+<span><form method="post" action="{{ url_for('feed_refresh') }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn xs ghost">Refresh matches</button></form>
+<a class="btn xs ghost" href="{{ url_for('jobs') }}">Browse all</a></span></div>
+{% if note %}<div class="flash info">{{ note }}</div>{% endif %}
+{% if not has_roles %}<div class="banner-card"><b>Tell us the roles you want</b><span>We'll pick matching jobs for you.</span><a class="btn sm dark" href="{{ url_for('profile') }}">Set preferences ›</a></div>
+{% elif not matches %}<div class="empty"><b>No matches yet</b><span>Press "Refresh matches" to look again.</span></div>{% endif %}
+<div class="cards wide">{% for j in matches %}{{ jobcard(j, url_for('dashboard')) }}{% endfor %}</div>
+<p class="meta">The match score is our own estimate from your preferences, not a prediction of being hired. Each application is reviewed by you before it is sent.</p>
+<div class="sechead"><h2>All applications</h2><span><a class="btn xs ghost" href="{{ url_for('tracker') }}">Open tracker</a></span></div>
+<div class="card">
+<div class="tabs">{% for k, t in tabs %}<a class="tab {{ 'on' if tab==k }}" href="{{ url_for('dashboard', tab=k, q=q) }}">{{ t }} {{ counts[k] }}</a>{% endfor %}
+<form method="get" style="margin-left:auto"><input type="hidden" name="tab" value="{{ tab }}"><input name="q" value="{{ q }}" placeholder="Search company…"></form></div>
+{% if tab=='skipped' %}<table><tr><th>Skipped jobs</th></tr>{% for u in skipped %}<tr><td><a href="{{ u }}" target="_blank" rel="noopener noreferrer">{{ u }}</a></td></tr>{% else %}<tr><td class="meta">Nothing skipped.</td></tr>{% endfor %}</table>
+{% else %}<table><tr><th>Company</th><th>Status</th><th>Applied</th></tr>
+{% for r in rows %}<tr><td><div class="who"><span class="av sm c{{ ((r.company or 'x')|length) % 5 }}">{{ (r.company or '?')[:1]|upper }}</span><div><b>{{ r.company or '–' }}</b><div class="meta">{{ r.job_title or r.job_url }}</div></div></div></td>
+<td><span class="badge {{ r.status }}">{{ r.status.replace('_',' ')|upper }}</span>{% if r.status=='needs_review' %} <a href="{{ url_for('review_form', aid=r.id) }}">Review</a>{% endif %}</td><td>{{ r.created[:10] }}</td></tr>
+{% else %}<tr><td colspan="3"><div class="empty"><b>No applications here yet</b><span>Apply to a job above and it will show up here.</span></div></td></tr>{% endfor %}</table>
+<p class="meta">Showing {{ rows|length }} of {{ counts.all }}</p>{% endif %}</div>{% endblock %}
