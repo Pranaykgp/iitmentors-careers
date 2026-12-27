@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% block title %}My applications{% endblock %}{% block body %}
 <div class="card"><h2>My applications</h2>
 {% for r in rows %}{% set d = detail(r) %}<div class="job"><div>
-<h3>{{ r.job_title or r.job_url }}</h3><div class="meta">{{ r.company }} · {{ r.created }} {{ '· sandbox' if r.sandbox }}</div>
-{% if r.error %}<div class="meta">Reason: {{ r.error }}</div>{% endif %}
+<h3>{{ r.job_title or r.job_url }}{% if r.no_review %} <span class="mini">Sent without review</span>{% endif %}</h3><div class="meta">{{ r.company }} · {{ r.created }} {{ '· sandbox' if r.sandbox }}</div>
+{% if r.error %}<div class="meta">Reason: {% if d.failure and d.failure.fields %}the employer's form needed <b>{{ d.failure.fields|join(', ') }}</b> that your profile didn't have. <a href="{{ url_for('profile', tab='details') }}">Update your profile</a>, then apply again (your credit was refunded).{% elif r.error=='missing_candidate_fields' %}the employer's form asked for details your profile didn't have. <a href="{{ url_for('profile', tab='details') }}">Complete your profile</a> (street address, city, state), then apply again.{% else %}{{ r.error }}{% endif %}</div>{% endif %}
 {% if r.status=='gmail_required' %}<div class="meta">Connect Gmail so we can read the employer's verification code.
 {% if d.gmailConnectUrl %}<a href="{{ d.gmailConnectUrl }}" target="_blank" rel="noopener noreferrer">Connect Gmail</a>{% endif %}</div>{% endif %}
 {% if r.refunded %}<div class="meta">Credit refunded.</div>{% endif %}

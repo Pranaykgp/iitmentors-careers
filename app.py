@@ -111,7 +111,13 @@ FAMILIES = [("SOFTWARE_ENGINEERING", "Software engineering"), ("DATA_SCIENCE", "
             ("DESIGN", "Design"), ("FINANCE", "Finance"), ("CONSULTING", "Consulting"), ("MARKETING", "Marketing"),
             ("SALES", "Sales"), ("OPERATIONS", "Operations")]
 PROFILE_TEXT = ("first_name", "last_name", "phone", "zip", "city", "state", "resume_url", "auth_us", "needs_sponsor",
-                "roles", "locations", "seniority", "avoid", "skills")
+                "roles", "locations", "seniority", "avoid", "skills", "street", "linkedin", "github", "portfolio",
+                "visa_status", "years_exp", "relocate")
+US_STATES = set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC "
+                "SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP".split())
+VISAS = [("", "Not applicable / prefer to answer per job"), ("US_CITIZEN", "US citizen"), ("PERMANENT_RESIDENT", "Permanent resident (green card)"),
+         ("F1", "F-1 student"), ("OPT", "F-1 OPT"), ("CPT", "F-1 CPT"), ("H1B", "H-1B"), ("H4_EAD", "H-4 EAD"), ("J1", "J-1"),
+         ("L1", "L-1"), ("L2_EAD", "L-2 EAD"), ("E3", "E-3"), ("TN", "TN"), ("O1", "O-1"), ("H2B", "H-2B"), ("OTHER", "Other")]
 MONTH = re.compile(r"\d{4}-\d{2}")
 
 
@@ -133,8 +139,22 @@ def profile():
         if not re.fullmatch(r"\d{5}", f["zip"]):
             flash("Enter a 5-digit US ZIP code. IIT Mentors applications currently support US addresses only.", "error")
             return redirect(url_for("profile", tab="details"))
-        for k in ("auth_us", "needs_sponsor"):
+        f["state"] = f["state"].upper()
+        if f["state"] not in US_STATES:
+            flash("Enter your US state as its two-letter code, like CA or MA. Employers' forms reject anything else.", "error")
+            return redirect(url_for("profile", tab="details"))
+        if not f["city"] or not f["street"]:
+            flash("City and street address are required: many employers' forms fail without them.", "error")
+            return redirect(url_for("profile", tab="details"))
+        for k in ("auth_us", "needs_sponsor", "relocate"):
             if f[k] not in ("yes", "no"): f[k] = ""
+        if f["visa_status"] not in dict(VISAS): f["visa_status"] = ""
+        for k in ("linkedin", "github", "portfolio"):
+            if f[k] and not re.match(r"https?://\S+$", f[k]):
+                flash(f"The {k} link must start with http:// or https://.", "error")
+                return redirect(url_for("profile", tab="details"))
+        try: f["years_exp"] = str(min(max(0, float(f["years_exp"])), 70)).rstrip("0").rstrip(".") if f["years_exp"] else ""
+        except ValueError: f["years_exp"] = ''
         if f["seniority"] not in SENIORITY: f["seniority"] = ""
         try: salary = min(max(0, int(request.form.get("salary_min") or 0)), 10_000_000)
         except ValueError: salary = 0
@@ -145,7 +165,8 @@ def profile():
             for k in ("start", "end"):
                 if e[k] and not MONTH.fullmatch(e[k]): e[k] = ""
         d.execute("""UPDATE users SET first_name=?,last_name=?,phone=?,zip=?,city=?,state=?,resume_url=?,auth_us=?,needs_sponsor=?,
-                     roles=?,locations=?,seniority=?,avoid=?,skills=?,salary_min=?,work_json=?,edu_json=? WHERE id=?""",
+                     roles=?,locations=?,seniority=?,avoid=?,skills=?,street=?,linkedin=?,github=?,portfolio=?,visa_status=?,years_exp=?,
+                     relocate=?,salary_min=?,work_json=?,edu_json=? WHERE id=?""",
                   (*f.values(), salary, json.dumps(work), json.dumps(edu), uid()))
         d.commit(); flash("Profile saved.", "ok")
         return_tab = "details"
@@ -164,7 +185,7 @@ def profile():
     tab = request.args.get("tab")
     if tab not in ("resume", "cover", "details"):
         tab = "details" if profile_problem(u) else "resume"
-    return render_template("profile.html", tab=tab, gmail=gmail, has_resume=has, storage_remote=resume.remote(), levels=LEVELS,
+    return render_template("profile.html", tab=tab, visas=VISAS, gmail=gmail, has_resume=has, storage_remote=resume.remote(), levels=LEVELS,
                            work=pad(json.loads(u["work_json"] or "[]"), 3), edu=pad(json.loads(u["edu_json"] or "[]"), 2))
 
 
@@ -251,14 +272,26 @@ def gmail_action(action):
 
 
 def profile_problem(u):
-    miss = [n for n, k in (("first name", "first_name"), ("last name", "last_name"), ("phone", "phone"), ("ZIP", "zip")) if not u[k]]
-    return f"Complete your profile first (missing: {', '.join(miss)})." if miss else None
+    miss = [n for n, k in (("first name", "first_name"), ("last name", "last_name"), ("phone", "phone"), ("ZIP", "zip"),
+                           ("street address", "street"), ("city", "city")) if not u[k]]
+    if (u["state"] or "").upper() not in US_STATES:
+        miss.append("state (two-letter code)")
+    return f"Complete your profile first (missing: {', '.join(miss)}). Many employers' forms fail without these." if miss else None
 
 
 def candidate_of(u):
     c = {"firstName": u["first_name"], "lastName": u["last_name"], "email": u["email"], "phone": u["phone"], "zip": u["zip"]}
     if u["city"]: c["city"] = u["city"]
-    if u["state"]: c["state"] = u["state"]
+    if (u["state"] or "").upper() in US_STATES: c["state"] = u["state"].upper()
+    if u["street"]: c["streetAddress"] = u["street"]
+    links = {k: u[k] for k in ("linkedin", "github", "portfolio") if u[k]}
+    if links: c["links"] = links
+    if u["visa_status"]: c["visaStatus"] = u["visa_status"]
+    if u["years_exp"]:
+        try: c["yearsOfExperience"] = float(u["years_exp"])
+        except ValueError: pass
+    if u["salary_min"]: c["expectedAnnualSalary"] = int(u["salary_min"])
+    if u["relocate"]: c["willingToRelocate"] = u["relocate"] == "yes"
     if u["auth_us"]: c["authorizedToWorkInUS"] = u["auth_us"] == "yes"       # only sent when the user told us
     if u["needs_sponsor"]: c["needsSponsorship"] = u["needs_sponsor"] == "yes"
     skills = matching.terms(u["skills"])[:100]
@@ -357,6 +390,18 @@ def save_job():
 
 
 # ---------- apply ----------
+NOT_SUPPORTED = {
+    "job_board_link": "That's a job-board link (like LinkedIn or Indeed). Use the employer's own job page.",
+    "assessment_required": "This employer makes candidates take an assessment first, so it can't be applied to automatically.",
+    "sign_in_required": "This employer needs a sign-in we can't do, so it can't be applied to automatically.",
+    "unsupported_ats": "This employer's application system isn't supported yet. Choose another job.",
+    "blocked_employer": "This employer doesn't allow automated applications. Choose another job.",
+    "restricted_job": "This job can't be applied to automatically. Choose another job.",
+    "site_paused": "Applications on this employer's site are paused right now. Try again later.",
+    "invalid_job_url": "That doesn't look like a valid job link.",
+}
+
+
 def start_application(d, u, url, title="", company="", review=True):
     """Check everything, reserve one credit and start one application. Returns (ok, message, page_to_show)."""
     d.rollback()
@@ -377,6 +422,14 @@ def start_application(d, u, url, title="", company="", review=True):
             connected = False
         if not connected:
             return False, "Connect your Gmail on the profile page before applying.", "profile"
+    chk = apify.check_job(url) if hasattr(apify, "check_job") else None  # free: no credit used
+    if chk and chk.get("supported") is False:
+        return False, NOT_SUPPORTED.get(chk.get("reason"), "This job can't be applied to automatically. Choose another job."), "jobs"
+    if chk and chk.get("reviewSupported") is False and review:
+        if not u["skip_review_ok"]:
+            return False, ("This employer's system can't pause for your review. Turn on \"send it anyway\" in Settings to apply to "
+                           "these employers, or choose another job."), "settings"
+        review = False  # known up front: send straight away instead of failing first
     d.execute("BEGIN IMMEDIATE")  # one apply at a time from the check until the credit is reserved
     if d.execute("SELECT 1 FROM applications WHERE user_id=? AND job_url=? AND status NOT IN ('failed','refused','rejected')",
                  (u["id"], url)).fetchone():
@@ -396,9 +449,20 @@ def start_application(d, u, url, title="", company="", review=True):
                  "candidateId": f"u{u['id']}", "reviewBeforeSubmit": review, "waitMinutes": 4}
     if not sandbox:
         run_input["resumeUrl"] = resume_link
+    if u["cover_letter"]:
+        run_input["coverLetter"] = u["cover_letter"]
     try:
-        run = apify.start_run(run_input, float(os.environ.get("MAX_CHARGE_APPLY_USD", "0.50")))
-        d.execute("UPDATE applications SET run_id=? WHERE id=?", (run["id"], app_id))
+        cap_usd = float(os.environ.get("MAX_CHARGE_APPLY_USD", "0.50"))
+        try:
+            run = apify.start_run(run_input, cap_usd)
+        except apify.ApifyError as e:
+            # This employer's system can't pause. Retry once without review, but only if the user chose that in Settings.
+            if review and "stop for review" in str(e) and u["skip_review_ok"]:
+                review = False
+                run = apify.start_run(dict(run_input, reviewBeforeSubmit=False), cap_usd)
+            else:
+                raise
+        d.execute("UPDATE applications SET run_id=?, no_review=? WHERE id=?", (run["id"], 0 if review else 1, app_id))
         d.commit()
         return True, "", "applications"
     except apify.ApifyError as e:
@@ -769,7 +833,8 @@ def settings():
     if request.method == "POST":
         try: cap = min(max(1, int(request.form.get("daily_cap", 10))), 50)
         except ValueError: cap = 10
-        d.execute("UPDATE users SET daily_cap=? WHERE id=?", (cap, uid())); d.commit()
+        d.execute("UPDATE users SET daily_cap=?, skip_review_ok=? WHERE id=?",
+                  (cap, 1 if request.form.get("skip_review_ok") else 0, uid())); d.commit()
         flash("Settings saved.", "ok")
         return redirect(url_for("settings", s="apply"))
     sec = request.args.get("s") if request.args.get("s") in ("apply", "email", "billing", "account") else "apply"

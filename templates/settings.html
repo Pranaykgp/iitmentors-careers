@@ -4,8 +4,10 @@
 <a href="{{ url_for('profile') }}">Profile & resume</a></aside>
 <section class="card">
 {% if sec=='apply' %}<h2>Apply settings</h2><p class="meta">How your applications are submitted</p>
-<div class="setrow"><div><b>Review before submit</b><div class="meta">Every application pauses so you can check and edit the answers before it is sent. This is always on.</div></div><span class="badge submitted">ALWAYS ON</span></div>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<div class="setrow"><div><b>Review before submit</b><div class="meta">Applications pause so you can check and edit the answers before they are sent. This is the default.</div></div><span class="badge submitted">ON</span></div>
+<div class="setrow"><div><b>If an employer can't pause for review, send it anyway</b><div class="meta">Many employers' systems can't stop for review. With this on, those applications are sent immediately with the answers from your profile, and you can't check or recall them. They are marked "Sent without review". Turn it off to skip those employers instead.</div></div>
+<label class="consent" style="margin:0"><input type="checkbox" name="skip_review_ok" value="1" {{ 'checked' if u.skip_review_ok }}> Allow</label></div>
 <div class="setrow"><div><b>Daily application limit</b><div class="meta">No more than this many applications start per day (1 to 50).</div></div>
 <input name="daily_cap" type="number" min="1" max="50" value="{{ u.daily_cap or 10 }}" style="max-width:100px"></div>
 <p><button class="btn sm">Save</button></p></form>

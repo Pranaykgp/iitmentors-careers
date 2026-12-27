@@ -6,13 +6,22 @@
 <div><label>Last name</label><input name="last_name" value="{{ user.last_name }}" required></div>
 <div><label>Phone (with country code)</label><input name="phone" value="{{ user.phone }}" placeholder="+91 98765 43210" required></div>
 <div><label>US ZIP code (5 digits)</label><input name="zip" value="{{ user.zip }}" pattern="\d{5}" maxlength="5" required></div>
-<div><label>City</label><input name="city" value="{{ user.city }}"></div>
-<div><label>State</label><input name="state" value="{{ user.state }}"></div></div>
+<div><label>Street address</label><input name="street" value="{{ user.street or '' }}" placeholder="123 Main St, Apt 4" required></div>
+<div><label>City</label><input name="city" value="{{ user.city }}" required></div>
+<div><label>State (2 letters)</label><input name="state" value="{{ user.state }}" maxlength="2" placeholder="MA" style="text-transform:uppercase" required></div></div>
+<p class="meta">Use the real address that goes with your ZIP. Employers' forms check them against each other, and many fail without a street address.</p>
 <div class="row">
 <div><label>Authorized to work in the US?</label><select name="auth_us"><option value="">Prefer to answer per job</option>
 <option value="yes" {{ 'selected' if user.auth_us=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.auth_us=='no' }}>No</option></select></div>
 <div><label>Need visa sponsorship?</label><select name="needs_sponsor"><option value="">Prefer to answer per job</option>
 <option value="yes" {{ 'selected' if user.needs_sponsor=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.needs_sponsor=='no' }}>No</option></select></div></div>
+<div class="row">
+<div><label>Visa / work status</label><select name="visa_status">{% for k, t in visas %}<option value="{{ k }}" {{ 'selected' if user.visa_status==k }}>{{ t }}</option>{% endfor %}</select></div>
+<div><label>Years of experience</label><input name="years_exp" type="number" min="0" max="70" step="0.5" value="{{ user.years_exp or '' }}" placeholder="0"></div>
+<div><label>Willing to relocate?</label><select name="relocate"><option value="">Prefer to answer per job</option><option value="yes" {{ 'selected' if user.relocate=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.relocate=='no' }}>No</option></select></div></div>
+<div class="row"><div><label>LinkedIn URL</label><input name="linkedin" value="{{ user.linkedin or '' }}" placeholder="https://linkedin.com/in/…"></div>
+<div><label>GitHub URL</label><input name="github" value="{{ user.github or '' }}" placeholder="https://github.com/…"></div>
+<div><label>Portfolio / website</label><input name="portfolio" value="{{ user.portfolio or '' }}" placeholder="https://…"></div></div>
 <label>Public resume URL (HTTPS PDF, max 5 MB). Needed only if you don't upload a resume below</label>
 <input name="resume_url" value="{{ user.resume_url }}" placeholder="https://...">
 <h3 class="sec">Job preferences</h3><p class="meta">Used to pick your top matches on the dashboard.</p>

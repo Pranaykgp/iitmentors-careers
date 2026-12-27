@@ -34,8 +34,10 @@ NEW_COLUMNS = {   # table -> {column: definition}, added to databases created by
               "roles": "TEXT DEFAULT ''", "locations": "TEXT DEFAULT ''", "salary_min": "INTEGER DEFAULT 0",
               "seniority": "TEXT DEFAULT ''", "avoid": "TEXT DEFAULT ''", "skills": "TEXT DEFAULT ''",
               "work_json": "TEXT DEFAULT ''", "edu_json": "TEXT DEFAULT ''", "daily_cap": "INTEGER DEFAULT 10",
-              "feed_at": "TEXT DEFAULT ''", "cover_letter": "TEXT DEFAULT ''", "run_times": "TEXT DEFAULT '01:30,07:30,13:30,19:30'"},
-    "applications": {"stage": "TEXT DEFAULT 'applied'"},
+              "feed_at": "TEXT DEFAULT ''", "cover_letter": "TEXT DEFAULT ''", "skip_review_ok": "INTEGER DEFAULT 1", "street": "TEXT DEFAULT ''", "linkedin": "TEXT DEFAULT ''",
+              "github": "TEXT DEFAULT ''", "portfolio": "TEXT DEFAULT ''", "visa_status": "TEXT DEFAULT ''", "years_exp": "TEXT DEFAULT ''",
+              "relocate": "TEXT DEFAULT ''", "run_times": "TEXT DEFAULT '01:30,07:30,13:30,19:30'"},
+    "applications": {"stage": "TEXT DEFAULT 'applied'", "no_review": "INTEGER DEFAULT 0"},
 }
 
 def get_db(path="app.db"):

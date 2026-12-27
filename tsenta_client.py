@@ -47,6 +47,24 @@ def _call(method, path, body=None, headers=None, tries=1):
     return r.json() if r.content else None
 
 
+_CHECK = {}
+
+
+def check_job(url):
+    """Free pre-check of a job link: does Tsenta support it, and can it pause for review? None when unknown."""
+    if url in _CHECK:
+        return _CHECK[url]
+    try:
+        r = _call("POST", "/applications/check", {"urls": [url]})
+        res = (r or {}).get("results", [None])[0]
+    except ApifyError:
+        return None
+    if res and res.get("reason") != "unavailable":
+        _CHECK[url] = res
+        return res
+    return None
+
+
 def _get(app_id, member=None):
     return _call("GET", f"/applications/{app_id}", headers={"X-Tsenta-Member": member} if member else None)
 
@@ -65,7 +83,8 @@ def start_run(run_input, max_charge=None):
         res = _call("POST", "/applications", tries=2,  # same key on retry: never applies twice
                     headers={"Idempotency-Key": str(uuid.uuid4())},
                     body={"externalUserId": member, "jobUrl": run_input["jobUrls"][0],
-                          "candidate": cand, "reviewBeforeSubmit": run_input.get("reviewBeforeSubmit", True) is not False})
+                          "candidate": cand, "reviewBeforeSubmit": run_input.get("reviewBeforeSubmit", True) is not False,
+                          **({"coverLetter": run_input["coverLetter"]} if run_input.get("coverLetter") else {})})
         run_id = res["applicationId"]
     else:  # decision on an application that is waiting
         app_id, head = run_input["applicationId"], {"X-Tsenta-Member": member}
