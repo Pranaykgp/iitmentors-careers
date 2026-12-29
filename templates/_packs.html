@@ -1,0 +1,6 @@
+{% from "_icons.html" import ico %}
+{% macro balance(bal) %}<div class="balance"><span class="tile">{{ ico('credits') }}</span><div><b>{{ bal }} credit{{ 's' if bal!=1 }} left</b><p>1 credit sends 1 application. If one fails or you cancel it, you get the credit back.</p></div></div>{% endmacro %}
+{# "Lowest price each" is worked out from the prices, so it stays true if they change. #}
+{% macro packs_row(packs) %}{% set low = namespace(v=10**9) %}{% for n, price, c in packs %}{% if price / c < low.v %}{% set low.v = price / c %}{% endif %}{% endfor %}
+<div class="packs">{% for n, price, c in packs %}<div class="pack t{{ [0, 1, 3][loop.index0 % 3] }}"><div class="ptint"><span class="pname">{{ n }}</span><b>₹{{ '{:,}'.format(price) }}</b><div class="pills"><span class="fit">{{ c }} applications</span>{% if price / c == low.v %}<span>Lowest price each</span>{% endif %}</div></div><p>₹{{ '%g' % ((price / c)|round(1)) }} per application</p></div>{% endfor %}</div>
+<p class="packnote">{{ ico('clock') }}Payments are coming soon, so packs can't be bought yet.</p>{% endmacro %}

@@ -1,18 +1,39 @@
-{% macro jobcard(j, nxt, saved=False) %}
-<form method="post" class="mcard">
+{% from "_icons.html" import ico %}{# Import "with context": the card reads the signed-in user's preferences. #}
+{% macro applysteps() %}<ol><li>We fill in the employer's form from your profile.</li><li>{% if user.skip_review_ok %}You review it first when the employer's form allows. If it can't pause, it's sent straight away.{% else %}You review it before it goes out.{% endif %}</li><li>It uses 1 credit, refunded if it fails.</li></ol>{% endmacro %}
+{% macro jobcard(j, nxt, saved=False, tone=0) %}
+<form method="post" class="jc t{{ tone % 5 }}" aria-label="{{ j.title }} at {{ j.companyName }}">
  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="url" value="{{ j.url }}"><input type="hidden" name="job_url" value="{{ j.url }}">
  <input type="hidden" name="title" value="{{ j.title }}"><input type="hidden" name="company" value="{{ j.companyName }}"><input type="hidden" name="companyName" value="{{ j.companyName }}">
  <input type="hidden" name="workplaceType" value="{{ j.workplaceType or '' }}"><input type="hidden" name="location" value="{{ (j.locations or [''])[0] }}">
  <input type="hidden" name="score" value="{{ j.score or '' }}"><input type="hidden" name="next" value="{{ nxt }}">
- <div class="mc-head"><span class="av c{{ ((j.companyName or 'x')|length) % 5 }}">{{ (j.companyName or '?')[:1]|upper }}</span>
- <div class="mc-co"><b>{{ j.companyName }}</b><span>{{ (j.locations or [])[0] if j.locations else (j.workplaceType or '') }}</span></div>
- {% if j.score %}<div class="ring" style="--p:{{ j.score }};--c:{{ '#16a34a' if j.score>=75 else ('#f59e0b' if j.score>=60 else '#94a3b8') }}"><b>{{ j.score }}%</b><small>match</small></div>{% endif %}</div>
- <h4>{{ j.title }}</h4>
- <div class="chips">{% if j.salaryMin %}<span class="mini g">{{ j.salaryCurrency or 'USD' }} {{ (j.salaryMin/1000)|round|int }}k{% if j.salaryMax %}-{{ (j.salaryMax/1000)|round|int }}k{% endif %}</span>{% endif %}
- {% if j.workplaceType %}<span class="mini">{{ j.workplaceType|lower }}</span>{% endif %}{% if j.fit %}<span class="mini">{{ j.fit }}</span>{% endif %}</div>
- <label class="consent tiny"><input type="checkbox" name="consent" value="1"> I allow applying on my behalf</label>
- <div class="mc-actions"><button class="lnk" formaction="{{ url_for('save_job') }}" title="Save">{{ '★ Saved' if saved else '☆ Save' }}</button>
- <a class="lnk" href="{{ j.url }}" target="_blank" rel="noopener noreferrer">Details</a><span class="sp"></span>
- <button class="btn xs ghost" formaction="{{ url_for('pass_job') }}" formnovalidate>Pass</button>
- <button class="btn xs" formaction="{{ url_for('apply') }}">Apply</button></div>
+ <div class="turn"><div class="front">
+  <div class="tint"><div class="ctop"><span class="mono" aria-hidden="true">{{ (j.companyName or '?')[:1]|upper }}</span><span class="who">{{ j.companyName }}</span>
+  <button class="round{{ ' on' if saved }}" data-save formaction="{{ url_for('save_job') }}" formnovalidate aria-label="Save" aria-pressed="{{ 'true' if saved else 'false' }}" title="{{ 'Saved' if saved else 'Save' }}">{{ ico('save') }}</button></div>
+  <h3><a href="{{ j.url }}" target="_blank" rel="noopener noreferrer">{{ j.title }}</a></h3>
+  <div class="pills">{% if j.score %}<span class="fit">{{ j.score }}% match</span>{% endif %}{% if j.locations %}<span>{{ j.locations[0] }}</span>{% endif %}{% if j.workplaceType and (j.locations or [''])[0]|lower != j.workplaceType|lower %}<span>{{ {'ONSITE':'On site'}.get(j.workplaceType, j.workplaceType|capitalize) }}</span>{% endif %}</div></div>
+  <div class="cfoot"><span class="pay">{% if j.salaryMin %}<b>{{ '$' if (j.salaryCurrency or 'USD')=='USD' else j.salaryCurrency ~ ' ' }}{{ (j.salaryMin/1000)|round|int }}k{% if j.salaryMax %}–{{ (j.salaryMax/1000)|round|int }}k{% endif %}</b>a year{% else %}Pay not listed{% endif %}</span>
+  <button class="round" data-pass formaction="{{ url_for('pass_job') }}" formnovalidate aria-label="Not for me" title="Not for me">{{ ico('x') }}</button>
+  <button type="button" class="btn" data-flip>Apply</button></div>
+ </div><div class="back" inert><h3>Apply to {{ j.companyName }}?</h3>
+  {{ applysteps() }}
+  <label class="consent"><input type="checkbox" name="consent" value="1"> I allow applying on my behalf</label>
+  <div class="do"><button type="button" class="btn plain" data-flip>Back</button><button class="btn" formaction="{{ url_for('apply') }}">Confirm and apply</button></div></div></div>
+</form>{% endmacro %}
+{# One job as a plain list row, for browsing. #}
+{% macro jobline(j, nxt, saved, i) %}
+<form method="post" class="jc line" aria-label="{{ j.title }} at {{ j.companyName }}">
+ <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="url" value="{{ j.url }}"><input type="hidden" name="job_url" value="{{ j.url }}">
+ <input type="hidden" name="title" value="{{ j.title }}"><input type="hidden" name="company" value="{{ j.companyName }}"><input type="hidden" name="companyName" value="{{ j.companyName }}">
+ <input type="hidden" name="workplaceType" value="{{ j.workplaceType or '' }}"><input type="hidden" name="location" value="{{ (j.locations or [''])[0] }}">
+ <input type="hidden" name="score" value="{{ j.score or '' }}"><input type="hidden" name="next" value="{{ nxt }}">
+ <span class="mono" aria-hidden="true">{{ (j.companyName or '?')[:1]|upper }}</span>
+ <div class="ltext"><h3><a href="{{ j.url }}" target="_blank" rel="noopener noreferrer">{{ j.title }}</a></h3><p>{{ j.companyName }}</p><div class="facts">{% if j.salaryMin %}<span>{{ ico('pay') }}{{ j.salaryCurrency or 'USD' }} {{ (j.salaryMin/1000)|round|int }}k{% if j.salaryMax %}–{{ (j.salaryMax/1000)|round|int }}k{% endif %}</span>{% endif %}
+  {% if j.locations %}<span>{{ ico('pin') }}{{ j.locations[0] }}</span>{% endif %}{% if j.workplaceType and (j.locations or [''])[0]|lower != j.workplaceType|lower %}<span>{{ ico('place') }}{{ j.workplaceType|capitalize }}</span>{% endif %}</div></div>
+ {% if j.score %}<div class="lmatch"><b>{{ j.score }}% match</b><i style="--p:{{ j.score }}"></i></div>{% endif %}
+ <div class="lact"><button class="lnk" data-pass formaction="{{ url_for('pass_job') }}" formnovalidate aria-label="Hide {{ j.title }}">Hide</button>
+ <button class="btn plain savebtn{{ ' on' if saved }}" data-save formaction="{{ url_for('save_job') }}" formnovalidate aria-pressed="{{ 'true' if saved else 'false' }}">{{ ico('save') }}<span class="off-t">Save</span><span class="on-t">Saved</span></button>
+ <button type="button" class="btn" popovertarget="apply-{{ i }}">Apply</button></div>
+ <div popover id="apply-{{ i }}" class="modal t0"><h2>Apply to {{ j.companyName }}?</h2><p class="meta">{{ j.title }}</p><div class="steps-in">{{ applysteps() }}</div>
+ <label class="consent"><input type="checkbox" name="consent" value="1"> I allow applying on my behalf</label>
+ <div class="do"><button type="button" class="btn plain" popovertarget="apply-{{ i }}" popovertargetaction="hide">Cancel</button><button class="btn" formaction="{{ url_for('apply') }}">Confirm and apply</button></div></div>
 </form>{% endmacro %}

@@ -1,32 +1,27 @@
-{% extends "base.html" %}{% from "_card.html" import jobcard %}{% block title %}Dashboard{% endblock %}{% block body %}
-{% set checks = [user.first_name, user.phone, user.zip, user.roles, user.skills, user.resume_stored, (user.work_json or '')|length > 2] %}
-{% set pct = ((checks|select|list|length) * 100 / checks|length)|round|int %}
-<section class="welcome"><div><h2>Welcome back, {{ user.first_name or 'there' }}</h2>
-<p>{% if counts.needs %}You have <b>{{ counts.needs }}</b> application{{ 's' if counts.needs>1 }} waiting for your review.{% elif matches %}We found <b>{{ matches|length }}</b> jobs that fit you. Pick the ones you like.{% else %}Set your preferences and we'll find jobs that fit you.{% endif %}</p>
-<p class="acts"><a class="btn sm" href="{{ url_for('jobs') }}">Browse jobs</a>{% if counts.needs %}<a class="btn sm ghost" href="{{ url_for('dashboard', tab='needs') }}">Review now</a>{% endif %}</p></div>
-<a class="complete" href="{{ url_for('profile') }}"><div class="ring big" style="--p:{{ pct }};--c:{{ '#16a34a' if pct>=80 else '#f59e0b' }}"><b>{{ pct }}%</b></div><span>Profile {{ 'complete' if pct==100 else 'strength' }}<small>{{ 'Looking good' if pct>=80 else 'Add more to improve matches' }}</small></span></a></section>
-<div class="stats">
- <div class="stat"><b>{{ bal }}</b><span>credits left</span></div>
- <div class="stat"><b>{{ counts.submitted }}</b><span>submitted</span></div>
- <div class="stat"><b>{{ counts.progress }}</b><span>in flight</span></div>
- <div class="stat"><b>{{ counts.needs }}</b><span>need you</span></div>
- <div class="stat"><b>{{ cap }}</b><span>daily limit</span></div>
-</div>
-<div class="sechead"><h2>Top job matches</h2>
-<span><form method="post" action="{{ url_for('feed_refresh') }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn xs ghost">Refresh matches</button></form>
-<a class="btn xs ghost" href="{{ url_for('jobs') }}">Browse all</a></span></div>
+{% extends "base.html" %}{% from "_card.html" import jobcard with context %}{% from "_icons.html" import ico %}{% block title %}Dashboard{% endblock %}{% block pagehead %}{% endblock %}{% block body %}
+{% import '_sections.html' as ps with context %}{% set months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
+{% set first = rows|selectattr('status','equalto','needs_review')|first %}
+<section class="hello"><div><h1>Welcome back{{ ', ' ~ user.first_name if user.first_name }}</h1>
+<p>{% if counts.needs %}{{ 'An application needs' if counts.needs==1 else counts.needs ~ ' applications need' }} your OK before {{ 'it goes' if counts.needs==1 else 'they go' }} out.{% elif matches %}We found jobs that fit what you're looking for.{% elif has_roles %}You're all caught up. New jobs will show up here.{% else %}Tell us the roles you want and we'll pick jobs that fit.{% endif %}</p>
+{% if not has_roles %}<a class="btn" href="{{ url_for('profile') }}#prefs">Set your preferences</a>{% endif %}</div>
+<nav class="stats" aria-label="At a glance"><a href="{{ '#matches' if matches else url_for('jobs') }}">{{ ico('target') }}<b data-left>{{ matches|length }}</b>Matches</a>
+<a class="{{ 'hot' if counts.needs }}" href="{{ url_for('review_form', aid=first.id) if first else url_for('applications') }}">{{ ico('eye') }}<b>{{ counts.needs }}</b>Review</a>
+<a href="{{ url_for('tracker') }}">{{ ico('sent') }}<b>{{ counts.submitted }}</b>Sent</a></nav></section>
+{% if has_roles %}<section id="matches"><div class="mhead"><h2>Picked for you</h2><form method="post" action="{{ url_for('feed_refresh') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="lnk">{{ ico('refresh') }}Refresh</button></form><a class="lnk" href="{{ url_for('jobs') }}">Browse all</a><span class="mnav" data-nav hidden><button type="button" class="round" aria-label="Previous jobs">{{ ico('arrow') }}</button><button type="button" class="round" aria-label="More jobs">{{ ico('arrow') }}</button></span></div>
+{% if matches %}<div class="cards" data-cards data-saved="{{ url_for('jobs', saved=1) }}" style="--n:{{ [matches|length, 4]|min }}" tabindex="-1">{% for j in matches %}{{ jobcard(j, url_for('dashboard'), tone=loop.index0) }}{% endfor %}</div>{% endif %}
+<div class="end" data-end {{ 'hidden' if matches }}><b>That's all of them for now</b><span>Refresh for new matches, or browse every job.</span></div></section>{% endif %}
 {% if note %}<div class="flash info">{{ note }}</div>{% endif %}
-{% if not has_roles %}<div class="banner-card"><b>Tell us the roles you want</b><span>We'll pick matching jobs for you.</span><a class="btn sm dark" href="{{ url_for('profile') }}">Set preferences ›</a></div>
-{% elif not matches %}<div class="empty"><b>No matches yet</b><span>Press "Refresh matches" to look again.</span></div>{% endif %}
-<div class="cards wide">{% for j in matches %}{{ jobcard(j, url_for('dashboard')) }}{% endfor %}</div>
-<p class="meta">The match score is our own estimate from your preferences, not a prediction of being hired. Each application is reviewed by you before it is sent.</p>
-<div class="sechead"><h2>All applications</h2><span><a class="btn xs ghost" href="{{ url_for('tracker') }}">Open tracker</a></span></div>
-<div class="card">
-<div class="tabs">{% for k, t in tabs %}<a class="tab {{ 'on' if tab==k }}" href="{{ url_for('dashboard', tab=k, q=q) }}">{{ t }} {{ counts[k] }}</a>{% endfor %}
-<form method="get" style="margin-left:auto"><input type="hidden" name="tab" value="{{ tab }}"><input name="q" value="{{ q }}" placeholder="Search company…"></form></div>
+<div class="dash"><section class="panel" id="applications"><div class="phead"><h2>Your applications</h2>{% if counts.all > 6 or q %}<form class="minifind" method="get">{{ ico('search') }}<input type="hidden" name="tab" value="{{ tab }}"><input name="q" value="{{ q }}" placeholder="Search company" aria-label="Search company"></form>{% endif %}</div>
+<div class="tabs">{% for k, t in tabs %}<a class="tab {{ 'on' if tab==k }}" href="{{ url_for('dashboard', tab=k, q=q) }}">{{ t }} <span>{{ counts[k] }}</span></a>{% endfor %}</div>
 {% if tab=='skipped' %}<table><tr><th>Skipped jobs</th></tr>{% for u in skipped %}<tr><td><a href="{{ u }}" target="_blank" rel="noopener noreferrer">{{ u }}</a></td></tr>{% else %}<tr><td class="meta">Nothing skipped.</td></tr>{% endfor %}</table>
-{% else %}<table><tr><th>Company</th><th>Status</th><th>Applied</th></tr>
-{% for r in rows %}<tr><td><div class="who"><span class="av sm c{{ ((r.company or 'x')|length) % 5 }}">{{ (r.company or '?')[:1]|upper }}</span><div><b>{{ r.company or '–' }}</b><div class="meta">{{ r.job_title or r.job_url }}</div></div></div></td>
-<td><span class="badge {{ r.status }}">{{ r.status.replace('_',' ')|upper }}</span>{% if r.status=='needs_review' %} <a href="{{ url_for('review_form', aid=r.id) }}">Review</a>{% endif %}</td><td>{{ r.created[:10] }}</td></tr>
-{% else %}<tr><td colspan="3"><div class="empty"><b>No applications here yet</b><span>Apply to a job above and it will show up here.</span></div></td></tr>{% endfor %}</table>
-<p class="meta">Showing {{ rows|length }} of {{ counts.all }}</p>{% endif %}</div>{% endblock %}
+{% else %}{% set steps = ['Filling in','Your review','Sent','Interview','Offer'] %}
+{% for r in (rows|selectattr('status','equalto','needs_review')|list + rows|rejectattr('status','equalto','needs_review')|list)[:6] %}{% set bad = r.status in ('failed','refused','rejected') %}{% set at = 5 if r.stage=='offer' else 4 if r.stage=='interviewing' else 3 if r.status=='submitted' else 2 if r.status in ('needs_review','gmail_required') else 1 %}
+<div class="trip{{ ' bad' if bad and r.status!='rejected' }}"><span class="mono t{{ (r.company or 'x')|length % 5 }}" aria-hidden="true">{{ (r.company or '?')[:1]|upper }}</span><div class="what"><b>{{ r.job_title or r.job_url }}</b><span>{{ r.company or '–' }} · {{ months[r.created[5:7]|int - 1] }} {{ r.created[8:10]|int }}</span></div>
+{% if bad %}<div class="where"><b>{{ 'You cancelled this' if r.status=='rejected' else "Didn't go through" }}</b></div><a class="btn sm ghost" href="{{ url_for('applications') }}">{{ 'Details' if r.status=='rejected' else 'See why' }}</a>
+{% else %}<div class="where"><b>{% if r.stage in ('rejected','ghosted') %}{{ r.stage|capitalize }}{% elif r.status=='gmail_required' %}Connect Gmail{% else %}{{ steps[at-1] }}{% endif %}</b><div class="path" aria-hidden="true">{% for s in steps %}<i class="{{ 'on' if loop.index<=at }}"></i>{% endfor %}</div></div>
+{% if r.status=='needs_review' %}<a class="btn sm" href="{{ url_for('review_form', aid=r.id) }}">Review</a>{% else %}<a class="btn sm ghost" href="{{ url_for('applications') }}">Details</a>{% endif %}{% endif %}</div>
+{% else %}<div class="empty"><b>No applications here yet</b><span>Apply to a job above and follow it from here.</span></div>{% endfor %}{% endif %}
+<div class="pmore"><a href="{{ url_for('applications') }}">See all applications</a><a href="{{ url_for('tracker') }}">Open tracker{{ ico('arrow') }}</a></div></section>
+<aside class="rail"><section class="panel strength"><div class="shead"><span class="ring" style="--p:{{ (ps.done * 100 / ps.ok|length)|round|int }}" aria-hidden="true"><span>{{ ps.done }}/{{ ps.ok|length }}</span></span><div><h2>{{ 'Profile complete' if not ps.todo else 'Finish your profile' }}</h2><p>{{ 'Employers get everything they ask for.' if not ps.todo else 'Fuller profiles fill in more of each form.' }}</p></div></div>
+{% if ps.todo %}<nav class="todo" aria-label="Still to add">{% for k, n, i in ps.nav if k in ps.todo[:4] %}<a href="{{ url_for('profile') }}#{{ k }}">{{ ico(i) }}{{ n }}{{ ico('arrow') }}</a>{% endfor %}</nav>{% if ps.todo|length > 4 %}<p class="meta">and {{ ps.todo|length - 4 }} more</p>{% endif %}{% endif %}</section></aside></div>
+<p class="meta">Match scores are our own estimate from your preferences, not a prediction of being hired.</p>{% endblock %}

@@ -1,0 +1,6 @@
+{# Which profile sections are filled in. Import with context: reads the signed-in user. #}
+{% set need = [] %}{% for k in ('first_name','last_name','phone','street','city','state','zip') %}{% if not user[k] %}{% set _ = need.append(k) %}{% endif %}{% endfor %}
+{% set ok = {'contact': not need, 'prefs': user.roles and user.skills, 'auth': user.auth_us and user.needs_sponsor, 'work': (user.work_json or '')|length > 2, 'edu': (user.edu_json or '')|length > 2, 'links': user.linkedin or user.github or user.portfolio, 'resume': has_resume if has_resume is defined else user.resume_stored, 'cover': user.cover_letter} %}
+{% set done = ok.values()|select|list|length %}
+{% set nav = [('contact','Contact','profile'),('prefs','Job preferences','target'),('auth','Work authorization','passport'),('work','Work history','jobs'),('edu','Education','school'),('links','Links','link'),('resume','Resume','file'),('cover','Cover letter','DESIGN')] %}
+{% set todo = [] %}{% for k, n, i in nav %}{% if not ok[k] %}{% set _ = todo.append(k) %}{% endif %}{% endfor %}

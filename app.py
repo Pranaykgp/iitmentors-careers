@@ -96,7 +96,7 @@ def auth():
         return redirect(url_for("dashboard"))
     if "uid" in session:
         return redirect(url_for("dashboard"))
-    return render_template("auth.html")
+    return render_template("auth.html", free=FREE_CREDITS)
 
 
 @app.get("/logout")
@@ -356,7 +356,8 @@ def jobs():
             if s is not None: r["score"], r["fit"] = s, matching.label(s)
     results.sort(key=lambda r: -(r.get("score") or 0))   # best match first
     return render_template("jobs.html", q=q, results=results, note=note, levels=LEVELS, families=FAMILIES,
-                           saved=set(saved), show_saved=show_saved, n_saved=len(saved))
+                           saved=set(saved), show_saved=show_saved, n_saved=len(saved),
+                           suggested=[] if results or note or show_saved else matching.feed_for(d, u, 10))  # cached matches: uses no search quota
 
 
 @app.post("/pass")

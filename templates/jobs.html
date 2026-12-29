@@ -1,28 +1,23 @@
-{% extends "base.html" %}{% from "_card.html" import jobcard %}{% block title %}Browse jobs{% endblock %}{% block body %}
-<div class="card"><form method="get">
-<input class="big" name="query" value="{{ q.query }}" placeholder="Search by title or keyword…">
-<div class="chiprow">
-<select name="jobType" onchange="this.form.submit()"><option value="">Level: any</option>{% for k, t in levels %}<option value="{{ k }}" {{ 'selected' if q.jobType==k }}>{{ t }}</option>{% endfor %}</select>
-<select name="workplaceType" onchange="this.form.submit()"><option value="">Workplace: any</option>{% for w in ['REMOTE','HYBRID','ONSITE'] %}<option {{ 'selected' if q.workplaceType==w }}>{{ w }}</option>{% endfor %}</select>
-<select name="sponsorship" onchange="this.form.submit()"><option value="">Visa: any</option>{% for v, t in [('SPONSORS','Sponsors'),('CASE_BY_CASE','Case by case'),('NO_SPONSORSHIP','Does not sponsor')] %}<option value="{{ v }}" {{ 'selected' if q.sponsorship==v }}>{{ t }}</option>{% endfor %}</select>
-<select name="roleFamily" onchange="this.form.submit()"><option value="">Field: any</option>{% for k, t in families %}<option value="{{ k }}" {{ 'selected' if q.roleFamily==k }}>{{ t }}</option>{% endfor %}</select>
-<details class="more"><summary>All filters</summary><div class="row">
-<div><label>Country</label><input name="country" value="{{ q.country or 'US' }}" maxlength="2"></div>
-<div><label>State</label><input name="state" value="{{ q.state }}" maxlength="2" placeholder="CA"></div>
-<div><label>City</label><input name="city" value="{{ q.city }}"></div>
-<div><label>Min salary (USD/yr)</label><input name="salaryMin" type="number" min="0" value="{{ q.salaryMin }}"></div>
-<div><label>Posted within</label><select name="postedWithinDays">{% for v in ['7','14','30'] %}<option value="{{ v }}" {{ 'selected' if q.postedWithinDays==v }}>{{ v }} days</option>{% endfor %}</select></div>
-<div><label class="consent"><input type="checkbox" name="onlyH1b" value="1" {{ 'checked' if q.onlyH1b }}> Only H-1B employers</label></div></div></details>
-<button class="btn sm">Search</button>
-<a class="chipbtn {{ 'on' if show_saved }}" href="{{ url_for('jobs', saved=1) }}">☆ Saved {{ n_saved }}</a>
-<a class="lnk" href="{{ url_for('jobs') }}">Clear all</a></div></form>
-{% if note %}<div class="flash info" style="margin-top:14px">{{ note }}</div>{% endif %}</div>
-{% if not user.roles %}<div class="banner-card"><b>Review your profile</b><span>Add the roles you want so we can rank jobs by match.</span><a class="btn sm dark" href="{{ url_for('profile') }}">View profile ›</a></div>{% endif %}
-<p class="meta right">Sort: <b>Best match</b></p>
-<div class="cards wide">
-<div class="mcard addtile"><div class="mc-head"><span class="plus">+</span><div class="mc-co"><b>Add your own link</b><span>Career sites and more</span></div></div>
-<span class="meta">Paste the employer's own job page (not LinkedIn).</span>
-<form method="post" action="{{ url_for('apply') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input name="job_url" placeholder="https://jobs.example.com/…" required>
-<label class="consent tiny"><input type="checkbox" name="consent" value="1"> I allow applying on my behalf</label><p style="margin:10px 0 0"><button class="btn sm">Apply · 1 credit</button></p></form></div>
-{% for j in results %}{{ jobcard(j, request.full_path, j.url in saved) }}{% endfor %}</div>
-{% if not results and not note %}<p class="meta">Search above to see jobs.</p>{% endif %}{% endblock %}
+{% extends "base.html" %}{% from "_card.html" import jobline with context %}{% from "_icons.html" import ico %}{% block title %}Browse jobs{% endblock %}
+{% block pagehead %}{% endblock %}{% block body %}
+{% set extra = [q.roleFamily, q.state, q.salaryMin, q.onlyH1b]|select|list|length %}{% set any = extra or q.query or q.city or q.jobType or q.workplaceType or q.sponsorship %}
+{% macro pick(name, label, opts, cur, base='') %}<select name="{{ name }}" form="jf" aria-label="{{ label }}" class="chipsel{{ ' set' if cur and cur!=base }}" onchange="this.form.submit()">{% for v, l in opts %}<option value="{{ v }}" {{ 'selected' if (cur or base)==v }}>{{ l }}</option>{% endfor %}</select>{% endmacro %}
+<div class="jpage"><div class="jtop"><h1>Browse jobs</h1><nav aria-label="Jobs"><a class="{{ '' if show_saved else 'on' }}" href="{{ url_for('jobs') }}">All jobs</a><a class="{{ 'on' if show_saved }}" href="{{ url_for('jobs', saved=1) }}">Saved jobs (<span data-saved-n>{{ n_saved }}</span>)</a></nav></div>
+{% if not show_saved %}<section aria-label="Search and filters"><form method="get" id="jf" class="bar" role="search"><label>{{ ico('search') }}<span class="vh">Job title or keyword</span><input name="query" value="{{ q.query }}" placeholder="Job title or keyword"></label>
+<label class="where">{{ ico('pin') }}<span class="vh">City</span><input name="city" value="{{ q.city }}" placeholder="City"></label><button class="btn">Search</button></form>
+<div class="chipsrow">{{ pick('jobType', 'Level', [('','Any level')] + levels, q.jobType) }}{{ pick('workplaceType', 'Workplace', [('','Remote or on site'),('REMOTE','Remote only'),('HYBRID','Hybrid only'),('ONSITE','On site only')], q.workplaceType) }}{{ pick('sponsorship', 'Visa sponsorship', [('','Any visa policy'),('SPONSORS','Sponsors visas'),('CASE_BY_CASE','Visa case by case'),('NO_SPONSORSHIP',"Doesn't sponsor")], q.sponsorship) }}{{ pick('postedWithinDays', 'Date posted', [('7','Past week'),('14','Past 2 weeks'),('30','Past month')], q.postedWithinDays, '7') }}
+<button type="button" class="chipsel plainchip{{ ' set' if extra }}" popovertarget="more">{{ ico('sliders') }}More{% if extra %} ({{ extra }}){% endif %}</button>{% if any %}<a class="clearall" href="{{ url_for('jobs') }}">Clear</a>{% endif %}</div></section>
+<div popover id="more" class="modal"><h2>More filters</h2><label for="f-fam">Field</label><select id="f-fam" name="roleFamily" form="jf"><option value="">Any field</option>{% for k, t in families %}<option value="{{ k }}" {{ 'selected' if q.roleFamily==k }}>{{ t }}</option>{% endfor %}</select>
+<label for="f-sal">Minimum salary (USD a year)</label><input id="f-sal" name="salaryMin" type="number" min="0" step="1000" value="{{ q.salaryMin }}" placeholder="Any" form="jf"><div class="duo"><div><label for="f-state">State, 2 letters</label><input id="f-state" name="state" value="{{ q.state }}" maxlength="2" placeholder="CA" form="jf"></div><div><label for="f-country">Country</label><input id="f-country" name="country" value="{{ q.country or 'US' }}" maxlength="2" form="jf"></div></div>
+<label class="switch"><span>Only H-1B employers</span><input type="checkbox" name="onlyH1b" value="1" form="jf" {{ 'checked' if q.onlyH1b }}></label><div class="do"><button type="button" class="btn plain" popovertarget="more" popovertargetaction="hide">Cancel</button><button class="btn" form="jf">Show jobs</button></div></div>{% endif %}
+{% set shown = results or suggested %}
+{% if note %}<p class="quiet">{{ note }}</p>{% endif %}
+{% if shown %}<div class="jhead"><h2>{% if show_saved %}Your saved jobs{% elif suggested %}Jobs picked for you{% else %}{{ results|length }} job{{ 's' if results|length!=1 }} found{% endif %}</h2><span>{% if suggested %}Based on your profile{% elif not show_saved %}Best match first{% endif %}</span></div>
+<div class="lines">{% for j in shown %}{{ jobline(j, request.full_path, j.url in saved, loop.index) }}{% endfor %}</div>
+{% elif show_saved %}<div class="blank"><h2>No saved jobs yet</h2><p>Press Save on a job and you'll find it here.</p><a class="btn" href="{{ url_for('jobs') }}">Browse jobs</a></div>
+{% elif note %}<div class="blank"><h2>No jobs to show</h2><p>Try fewer filters, or a shorter job title.</p><a class="btn" href="{{ url_for('jobs') }}">Clear search</a></div>
+{% elif not user.roles %}<div class="blank"><h2>Search above, or let us pick for you</h2><p>Add the roles you want and we'll suggest jobs that fit.</p><a class="btn" href="{{ url_for('profile', tab='details') }}">Add my roles</a></div>
+{% else %}<div class="blank"><h2>Search to see jobs</h2><p>Type a job title above and press Search jobs.</p></div>{% endif %}
+<p class="ownline">Found a job on another site? <button type="button" class="linkish" popovertarget="own">Apply with its link</button></p></div>
+<div popover id="own" class="modal"><form method="post" action="{{ url_for('apply') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Apply with a link</h2><p class="meta">Use the employer's own job page, not LinkedIn. It costs 1 credit.</p><label for="f-own">Job page link</label><input id="f-own" name="job_url" placeholder="https://jobs.example.com/…" required>
+<label class="consent"><input type="checkbox" name="consent" value="1"> I allow applying on my behalf</label><div class="do"><button type="button" class="btn plain" popovertarget="own" popovertargetaction="hide">Cancel</button><button class="btn">Apply</button></div></form></div>{% endblock %}

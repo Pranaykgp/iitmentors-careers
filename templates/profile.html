@@ -1,77 +1,44 @@
-{% extends "base.html" %}{% block title %}Profile{% endblock %}{% block body %}
-<div class="ptabs">{% for k, n in [('resume','Resume'),('cover','Cover letter'),('details','Profile details')] %}<a class="ptab {{ 'on' if tab==k }}" href="{{ url_for('profile', tab=k) }}">{{ n }}</a>{% endfor %}</div>
-{% if tab=='details' %}<div class="card"><h2>Your profile</h2><p class="meta">We fill application forms only from what you give here. We never invent answers.</p>
-<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><div class="row">
-<div><label>First name</label><input name="first_name" value="{{ user.first_name }}" required></div>
-<div><label>Last name</label><input name="last_name" value="{{ user.last_name }}" required></div>
-<div><label>Phone (with country code)</label><input name="phone" value="{{ user.phone }}" placeholder="+91 98765 43210" required></div>
-<div><label>US ZIP code (5 digits)</label><input name="zip" value="{{ user.zip }}" pattern="\d{5}" maxlength="5" required></div>
-<div><label>Street address</label><input name="street" value="{{ user.street or '' }}" placeholder="123 Main St, Apt 4" required></div>
-<div><label>City</label><input name="city" value="{{ user.city }}" required></div>
-<div><label>State (2 letters)</label><input name="state" value="{{ user.state }}" maxlength="2" placeholder="MA" style="text-transform:uppercase" required></div></div>
-<p class="meta">Use the real address that goes with your ZIP. Employers' forms check them against each other, and many fail without a street address.</p>
-<div class="row">
-<div><label>Authorized to work in the US?</label><select name="auth_us"><option value="">Prefer to answer per job</option>
-<option value="yes" {{ 'selected' if user.auth_us=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.auth_us=='no' }}>No</option></select></div>
-<div><label>Need visa sponsorship?</label><select name="needs_sponsor"><option value="">Prefer to answer per job</option>
-<option value="yes" {{ 'selected' if user.needs_sponsor=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.needs_sponsor=='no' }}>No</option></select></div></div>
-<div class="row">
-<div><label>Visa / work status</label><select name="visa_status">{% for k, t in visas %}<option value="{{ k }}" {{ 'selected' if user.visa_status==k }}>{{ t }}</option>{% endfor %}</select></div>
-<div><label>Years of experience</label><input name="years_exp" type="number" min="0" max="70" step="0.5" value="{{ user.years_exp or '' }}" placeholder="0"></div>
-<div><label>Willing to relocate?</label><select name="relocate"><option value="">Prefer to answer per job</option><option value="yes" {{ 'selected' if user.relocate=='yes' }}>Yes</option><option value="no" {{ 'selected' if user.relocate=='no' }}>No</option></select></div></div>
-<div class="row"><div><label>LinkedIn URL</label><input name="linkedin" value="{{ user.linkedin or '' }}" placeholder="https://linkedin.com/in/…"></div>
-<div><label>GitHub URL</label><input name="github" value="{{ user.github or '' }}" placeholder="https://github.com/…"></div>
-<div><label>Portfolio / website</label><input name="portfolio" value="{{ user.portfolio or '' }}" placeholder="https://…"></div></div>
-<label>Public resume URL (HTTPS PDF, max 5 MB). Needed only if you don't upload a resume below</label>
-<input name="resume_url" value="{{ user.resume_url }}" placeholder="https://...">
-<h3 class="sec">Job preferences</h3><p class="meta">Used to pick your top matches on the dashboard.</p>
-<div class="row">
-<div><label>Roles you want (comma separated)</label><input name="roles" value="{{ user.roles or '' }}" placeholder="software engineer, data analyst"></div>
-<div><label>Preferred locations</label><input name="locations" value="{{ user.locations or '' }}" placeholder="Remote, New York, Texas"></div>
-<div><label>Level</label><select name="seniority"><option value="">Any</option>{% for k, t in levels %}<option value="{{ k }}" {{ 'selected' if user.seniority==k }}>{{ t }}</option>{% endfor %}</select></div>
-<div><label>Minimum yearly salary (USD)</label><input name="salary_min" type="number" min="0" value="{{ user.salary_min or '' }}"></div></div>
-<label>Words to avoid in job titles (comma separated)</label><input name="avoid" value="{{ user.avoid or '' }}" placeholder="senior, manager">
-<label>Skills (comma separated)</label><textarea name="skills" placeholder="Python, SQL, React">{{ user.skills or '' }}</textarea>
-<h3 class="sec">Work history</h3><p class="meta">Optional. Only what is true. Use months like 2024-06. Leave "End" empty if it is your current job.</p>
-{% for w in work %}{% set i = loop.index0 %}<div class="row">
-<div><label>Employer</label><input name="work{{ i }}_employer" value="{{ w.employer or '' }}"></div>
-<div><label>Title</label><input name="work{{ i }}_title" value="{{ w.title or '' }}"></div>
-<div><label>Start</label><input name="work{{ i }}_start" value="{{ w.start or '' }}" placeholder="2024-06" pattern="\d{4}-\d{2}"></div>
-<div><label>End</label><input name="work{{ i }}_end" value="{{ w.end or '' }}" placeholder="2025-01" pattern="\d{4}-\d{2}"></div>
-<div><label>Location</label><input name="work{{ i }}_location" value="{{ w.location or '' }}"></div>
-<div><label>What you did</label><input name="work{{ i }}_description" value="{{ w.description or '' }}"></div></div>{% endfor %}
-<h3 class="sec">Education</h3>
-{% for e in edu %}{% set i = loop.index0 %}<div class="row">
-<div><label>School</label><input name="edu{{ i }}_school" value="{{ e.school or '' }}"></div>
-<div><label>Degree</label><input name="edu{{ i }}_degree" value="{{ e.degree or '' }}"></div>
-<div><label>Field</label><input name="edu{{ i }}_field" value="{{ e.field or '' }}"></div>
-<div><label>Start</label><input name="edu{{ i }}_start" value="{{ e.start or '' }}" placeholder="2022-08" pattern="\d{4}-\d{2}"></div>
-<div><label>End</label><input name="edu{{ i }}_end" value="{{ e.end or '' }}" placeholder="2026-05" pattern="\d{4}-\d{2}"></div></div>{% endfor %}
-<p class="meta">We apply to US jobs and need a real US ZIP. Only answer the work-authorization questions if you are sure: they go on real forms.</p>
-<div class="savebar"><span class="meta">Your answers are only used to fill applications. We never invent details.</span><button class="btn">Save profile</button></div></form></div>
-{% endif %}{% if tab=='resume' %}
-<div class="rgrid"><div class="card"><h2>Your resume</h2>
-{% if has_resume %}<p><span class="badge submitted">UPLOADED</span></p>
-<p style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm ghost" href="{{ url_for('resume_download') }}">Download</a>
-<a class="btn sm ghost" href="{{ url_for('resume_view') }}" target="_blank" rel="noopener noreferrer">Open full size</a></p>
-<form method="post" action="{{ url_for('resume_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red xs">Delete resume</button></form><hr class="sep">{% endif %}
-<form method="post" action="{{ url_for('resume_upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<label>{{ 'Replace your resume' if has_resume else 'Upload your resume' }} (PDF, max 5 MB)</label><input type="file" name="resume" accept="application/pdf" required>
-<p><button class="btn sm">{{ 'Replace' if has_resume else 'Upload' }}</button></p></form>
-<p class="meta">{% if storage_remote %}Stored privately. A temporary link is created when you apply, so only our application service can download it.{% else %}Saved on this computer only. Live applications need online storage or the public resume URL in your details.{% endif %}</p></div>
-<div class="card preview">{% if has_resume %}<iframe src="{{ url_for('resume_view') }}#toolbar=0&navpanes=0" title="Resume preview"></iframe>
-{% else %}<div class="empty"><b>No resume yet</b><span>Upload a PDF and a preview appears here.</span></div>{% endif %}</div></div>
-{% endif %}{% if tab=='cover' %}
-<div class="card"><h2>Cover letter</h2><p class="meta">Write a short, truthful letter about yourself. Keep it general so it works for many jobs.</p>
-<form method="post" action="{{ url_for('cover_save') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<textarea name="cover_letter" rows="14" maxlength="4000" placeholder="Dear hiring team, …">{{ user.cover_letter or '' }}</textarea>
-<div class="savebar"><span class="meta">Saved to your profile. It is not sent to employers yet: this will be used once cover letters are supported for applications.</span><button class="btn">Save letter</button></div></form></div>
-{% endif %}{% if tab=='details' %}
-{% if gmail %}<div class="card"><h2>Gmail for verification codes</h2>
-<p class="meta">Many employers email a code during application. Connecting <b>{{ user.email }}</b> lets IIT Mentors read your email for those codes, through our application partner Tsenta (Google will show their name on the consent screen). You can disconnect at any time.</p>
+{% extends "base.html" %}{% from "_icons.html" import ico, seg %}{% block title %}Profile{% endblock %}{% block pagehead %}{% endblock %}
+{% macro f(name, label, value='', ph='', cls='', extra='') %}<div class="{{ cls }}"><label for="in-{{ name }}">{{ label }}</label><input id="in-{{ name }}" name="{{ name }}" value="{{ value or '' }}" placeholder="{{ ph }}" {{ extra|safe }}></div>{% endmacro %}
+{% macro tags(name, label, value, ph) %}<div class="wide"><label for="in-{{ name }}">{{ label }}</label><input id="in-{{ name }}" name="{{ name }}" value="{{ (value or '')|replace('\n', ', ') }}" placeholder="{{ ph }}" data-tags></div>{% endmacro %}
+{% macro sec(id, icon, title, note='') %}<header><span class="tile">{{ ico(icon) }}</span><div><h2>{{ title }}</h2>{% if note %}<p>{{ note }}</p>{% endif %}</div></header>{% endmacro %}
+{% block body %}
+{% import '_sections.html' as ps with context %}{% set ok = ps.ok %}{% set done = ps.done %}{% set nav = ps.nav %}{% set todo = ps.todo %}
+{% set yn = [('','Ask me each time'),('yes','Yes'),('no','No')] %}
+{% set start = request.args.get('tab') if request.args.get('tab') in ('resume','cover') else (todo + ['contact'])[0] %}
+<script>document.documentElement.classList.add("js")</script>
+<div class="prof" data-panes><aside><div class="idcard"><span class="ring" style="--p:{{ (done * 100 / ok|length)|round|int }}" aria-hidden="true"><span>{{ (user.first_name or user.email)[:1]|upper }}</span></span><div><h1>{{ (user.first_name ~ ' ' ~ user.last_name)|trim or 'Your profile' }}</h1><p>{{ 'All done' if done==ok|length else done ~ ' of ' ~ ok|length ~ ' done' }}</p></div></div>
+<nav class="steps" aria-label="Profile sections">{% for k, n, i in nav + ([('gmail','Gmail codes','mail')] if gmail else []) %}{% set d = ok[k] if k in ok else gmail.connected %}<a href="#{{ k }}" {{ 'aria-current=true' if k==start }}>{{ ico(i) }}{{ n }}{% if d %}<span class="tick">{{ ico('check') }}<span class="vh">Done</span></span>{% endif %}</a>{% endfor %}</nav></aside>
+<div class="pmain">
+<form class="panel sect edge" method="post" id="pf" data-dirty><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<section class="pane{{ ' cur' if start=='contact' }}" id="contact">{{ sec('contact','profile','Contact',"Use the real address that goes with your ZIP. Employers' forms check them against each other.") }}<div class="grid">
+{{ f('first_name','First name',user.first_name,extra='required autocomplete="given-name"') }}{{ f('last_name','Last name',user.last_name,extra='required autocomplete="family-name"') }}
+{{ f('phone','Phone, with country code',user.phone,'+91 98765 43210','wide','required type="tel" autocomplete="tel"') }}{{ f('street','Street address',user.street,'123 Main St, Apt 4','wide','required autocomplete="street-address"') }}
+{{ f('city','City',user.city,extra='required') }}<div class="duo">{{ f('state','State',user.state,'MA','','maxlength="2" pattern="[A-Za-z]{2}" title="Two-letter code, like MA" style="text-transform:uppercase" required') }}{{ f('zip','US ZIP code',user.zip,'02139','','pattern="\\d{5}" maxlength="5" inputmode="numeric" required') }}</div></div></section>
+<section class="pane{{ ' cur' if start=='prefs' }}" id="prefs">{{ sec('prefs','target','Job preferences','This is how we pick and rank your matches.') }}<div class="grid">
+{{ tags('roles','Roles you want',user.roles,'Type a role and press Enter') }}{{ tags('skills','Your skills',user.skills,'Python, SQL, React') }}{{ tags('locations','Where you want to work',user.locations,'Remote, New York, Texas') }}{{ tags('avoid','Skip jobs with these words in the title',user.avoid,'senior, manager') }}
+<div class="wide">{{ seg('seniority','Level',[('','Any')] + levels,user.seniority) }}</div>{{ f('salary_min','Minimum salary (USD a year)',user.salary_min,'80000','','type="number" min="0"') }}{{ f('years_exp','Years of experience',user.years_exp,'0','','type="number" min="0" max="70" step="0.5"') }}</div></section>
+<section class="pane{{ ' cur' if start=='auth' }}" id="auth">{{ sec('auth','passport','Work authorization','Only answer if you are sure: these go on real forms.') }}<div class="grid">
+<div class="wide">{{ seg('auth_us','Are you authorized to work in the US?',yn,user.auth_us) }}</div><div class="wide">{{ seg('needs_sponsor','Do you need visa sponsorship?',yn,user.needs_sponsor) }}</div><div class="wide">{{ seg('relocate','Would you relocate?',yn,user.relocate) }}</div>
+<div class="wide"><label for="in-visa_status">Visa or work status</label><select id="in-visa_status" name="visa_status">{% for k, t in visas %}<option value="{{ k }}" {{ 'selected' if user.visa_status==k }}>{{ t }}</option>{% endfor %}</select></div></div></section>
+<section class="pane{{ ' cur' if start=='work' }}" id="work" data-entries>{{ sec('work','jobs','Work history','Only what is true. Leave the end date empty for your current job.') }}
+{% for w in work %}{% set p = 'work' ~ loop.index0 ~ '_' %}<div class="grid entry" {{ 'data-empty' if not w.employer }}>{{ f(p~'title','Job title',w.title) }}{{ f(p~'employer','Employer',w.employer) }}{{ f(p~'start','Start month',w.start,'2024-06','','type="month" pattern="\\d{4}-\\d{2}"') }}{{ f(p~'end','End month',w.end,'2025-01','','type="month" pattern="\\d{4}-\\d{2}"') }}{{ f(p~'location','Location',w.location,'','wide') }}{{ f(p~'description','What you did',w.description,'','wide') }}</div>{% endfor %}<button type="button" class="btn sm ghost" data-more hidden>{{ ico('plus') }}Add a job</button></section>
+<section class="pane{{ ' cur' if start=='edu' }}" id="edu" data-entries>{{ sec('edu','school','Education','Your school or college, most recent first.') }}
+{% for e in edu %}{% set p = 'edu' ~ loop.index0 ~ '_' %}<div class="grid entry" {{ 'data-empty' if not e.school }}>{{ f(p~'school','School',e.school,'','wide') }}{{ f(p~'degree','Degree',e.degree) }}{{ f(p~'field','Field of study',e.field) }}{{ f(p~'start','Start month',e.start,'2022-08','','type="month" pattern="\\d{4}-\\d{2}"') }}{{ f(p~'end','End month',e.end,'2026-05','','type="month" pattern="\\d{4}-\\d{2}"') }}</div>{% endfor %}<button type="button" class="btn sm ghost" data-more hidden>{{ ico('plus') }}Add a school</button></section>
+<section class="pane{{ ' cur' if start=='links' }}" id="links">{{ sec('links','link','Links','Add any you want employers to see.') }}<div class="grid">{{ f('linkedin','LinkedIn',user.linkedin,'https://linkedin.com/in/…') }}{{ f('github','GitHub',user.github,'https://github.com/…') }}{{ f('portfolio','Portfolio or website',user.portfolio,'https://…','wide') }}{{ f('resume_url',"Public resume link (HTTPS PDF), only if you don't upload one",user.resume_url,'https://…','wide') }}</div></section>
+<div class="pfoot"><span data-state>We only use this to fill in applications.</span><button class="btn">Save profile</button></div></form>
+{% if gmail %}<section class="panel sect pane{{ ' cur' if start=='gmail' }}" id="gmail">{{ sec('gmail','mail','Gmail for verification codes') }}
+<p>Many employers email a code during application. Connecting <b>{{ user.email }}</b> lets IIT Mentors read your email for those codes, through our application partner Tsenta (Google will show their name on the consent screen). You can disconnect at any time.</p>
 {% if gmail.error %}<div class="flash error">{{ gmail.error }}</div>
-{% elif gmail.connected %}<p><span class="badge submitted">CONNECTED</span> {{ gmail.emailAddress or '' }}</p>
-<form method="post" action="{{ url_for('gmail_action', action='disconnect') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red sm">Disconnect</button></form>
-{% else %}<p><span class="badge gmail_required">{{ 'EXPIRED' if gmail.status=='expired' else 'NOT CONNECTED' }}</span></p>
-<form method="post" action="{{ url_for('gmail_action', action='connect') }}" target="_blank"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm">Connect Gmail</button></form>
-<p class="meta">Opens in a new tab. When you finish, refresh this page.</p>{% endif %}</div>{% endif %}{% endif %}{% endblock %}
+{% elif gmail.connected %}<p><span class="badge submitted">Connected</span> {{ gmail.emailAddress or '' }}</p><form method="post" action="{{ url_for('gmail_action', action='disconnect') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red sm">Disconnect</button></form>
+{% else %}<p><span class="badge gmail_required">{{ 'Expired' if gmail.status=='expired' else 'Not connected' }}</span></p><form method="post" action="{{ url_for('gmail_action', action='connect') }}" target="_blank"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm">Connect Gmail</button></form><p class="meta">Opens in a new tab. When you finish, refresh this page.</p>{% endif %}</section>{% endif %}
+<section class="panel sect pane{{ ' cur' if start=='resume' }}" id="resume">{{ sec('resume','file','Resume','Employers receive this file with your application.') }}
+<form method="post" action="{{ url_for('resume_upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label class="dropzone" data-dropzone>{{ ico('upload') }}<b data-name>{{ 'Drop a new PDF to replace it' if has_resume else 'Drop your resume here' }}</b><span>or click to choose a PDF, up to 5 MB</span><input type="file" name="resume" accept="application/pdf" required></label>
+<button class="btn">{{ 'Replace resume' if has_resume else 'Upload resume' }}</button></form>
+{% if has_resume %}<div class="acts" style="margin-top:20px"><a class="btn sm ghost" href="{{ url_for('resume_download') }}">Download</a><a class="btn sm ghost" href="{{ url_for('resume_view') }}" target="_blank" rel="noopener noreferrer">Open full size</a><form method="post" action="{{ url_for('resume_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn red sm">Delete resume</button></form></div><iframe class="pdf" data-src="{{ url_for('resume_view') }}#toolbar=0&navpanes=0" title="Resume preview"></iframe>{% endif %}
+<p class="foot">{% if storage_remote %}Stored privately. A temporary link is created when you apply, so only our application service can download it.{% else %}Saved on this computer only. Live applications need online storage or the public resume link, under Links.{% endif %}</p></section>
+<section class="panel sect pane{{ ' cur' if start=='cover' }}" id="cover">{{ sec('cover','DESIGN','Cover letter','Short, truthful and general enough to suit many jobs.') }}
+<form method="post" action="{{ url_for('cover_save') }}" data-dirty><input type="hidden" name="csrf" value="{{ csrf_token() }}"><textarea class="paper" aria-label="Cover letter" name="cover_letter" rows="11" maxlength="4000" placeholder="Dear hiring team, …">{{ user.cover_letter or '' }}</textarea>
+<div class="pfoot"><span data-state>Not sent to employers yet. We'll use it once applications support cover letters.</span><button class="btn">Save letter</button></div></form></section>
+</div></div>{% endblock %}

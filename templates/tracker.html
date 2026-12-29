@@ -1,15 +1,18 @@
-{% extends "base.html" %}{% block title %}Tracker{% endblock %}{% block body %}
-<div class="card"><h2>Application tracker</h2>
-<p class="meta">Applications sent here appear automatically. Add ones you sent elsewhere. Moving a card only changes this board; no employer is contacted.</p>
-<form method="post" action="{{ url_for('tracker_add') }}" class="row" style="align-items:end"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<div><label>Company</label><input name="company" required></div><div><label>Job title</label><input name="title" required></div>
-<div><label>Link (optional)</label><input name="url" placeholder="https://"></div>
-<div><label>Stage</label><select name="stage">{% for k, t in stages %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
-<div><button class="btn sm">Add</button></div></form></div>
-<div class="board">{% for k, t in stages %}<div class="col"><h3>{{ t }} · {{ cols[k]|length }}</h3>
-{% for c in cols[k] %}<div class="kcard"><b>{{ c.title }}</b>{{ c.company }}<br><span class="meta">{{ c.date }}{{ ' · added by you' if c.kind=='manual' }}</span>
-{% if c.url %}<br><a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">Posting</a>{% endif %}
-<form method="post" action="{{ url_for('tracker_move') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<input type="hidden" name="kind" value="{{ c.kind }}"><input type="hidden" name="id" value="{{ c.id }}">
-<select name="stage" onchange="this.form.submit()">{% for k2, t2 in stages %}<option value="{{ k2 }}" {{ 'selected' if k2==k }}>{{ t2 }}</option>{% endfor %}</select></form>
-{% if c.kind=='manual' %}<form method="post" action="{{ url_for('tracker_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn red xs">Remove</button></form>{% endif %}</div>{% endfor %}</div>{% endfor %}</div>{% endblock %}
+{% extends "base.html" %}{% from "_icons.html" import ico %}{% block title %}Tracker{% endblock %}{% block pagehead %}{% endblock %}
+{% set hint = {'applied':'Sent and waiting to hear back','interviewing':'Drop a card here when they call','offer':'The good news goes here','rejected':'On to the next one','ghosted':'No reply after a while'} %}
+{% set icon = {'applied':'sent','interviewing':'mail','offer':'check','rejected':'x','ghosted':'clock'} %}
+{% set months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
+{% macro col(k, t) %}<section class="col s-{{ k }}" data-stage="{{ k }}" aria-label="{{ t }}"><header><i>{{ ico(icon[k]) }}</i><h2>{{ t }}</h2><span class="n">{{ cols[k]|length }}</span></header>
+<div class="drop">{% for c in cols[k] %}<article class="kcard" draggable="true">{% if c.kind=='manual' %}<form class="kdel" method="post" action="{{ url_for('tracker_delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ c.id }}"><button class="icon" aria-label="Remove {{ c.title }}" title="Remove">{{ ico('trash') }}</button></form>{% endif %}<div class="ktop"><span class="mono t{{ (c.company or 'x')|length % 5 }}" aria-hidden="true">{{ (c.company or '?')[:1]|upper }}</span><div><b>{{ c.company }}</b><small>{{ months[c.date[5:7]|int - 1] }} {{ c.date[8:10]|int }}</small></div></div>
+<h3>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noopener noreferrer" draggable="false" title="Open the job page">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</h3>
+<form class="move" method="post" action="{{ url_for('tracker_move') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ c.kind }}"><input type="hidden" name="id" value="{{ c.id }}">
+<select name="stage" aria-label="Move {{ c.title }} to">{% for k2, t2 in stages %}<option value="{{ k2 }}" {{ 'selected' if k2==k }}>{{ t2 }}</option>{% endfor %}</select><noscript><button class="btn sm">Move</button></noscript></form></article>{% endfor %}
+<p class="hint">{{ hint[k] }}</p></div></section>{% endmacro %}
+{% block body %}{% set o = cols['offer']|length %}{% set i = cols['interviewing']|length %}
+<div class="jtop thead"><div><h1>{% if o %}{{ o }} offer{{ 's' if o>1 }} on the table{% elif i %}{{ i }} interview{{ 's' if i>1 }} in progress{% else %}Track every application{% endif %}</h1><p>Drag a card, or pick its new stage. Only you see this board.</p></div>
+<button type="button" class="btn" popovertarget="add">{{ ico('plus') }}Add application</button></div>
+<div popover id="add" class="modal"><form method="post" action="{{ url_for('tracker_add') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Add an application</h2><p class="meta">For jobs you applied to somewhere else.</p>
+<label for="a-title">Job title</label><input id="a-title" name="title" required><label for="a-co">Company</label><input id="a-co" name="company" required>
+<label for="a-url">Link (optional)</label><input id="a-url" name="url" placeholder="https://"><label for="a-st">Stage</label><select id="a-st" name="stage">{% for k, t in stages %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select>
+<div class="do"><button type="button" class="btn plain" popovertarget="add" popovertargetaction="hide">Cancel</button><button class="btn">Add to tracker</button></div></form></div>
+<div class="board" data-board>{% for k, t in stages[:3] %}{{ col(k, t) }}{% endfor %}<div class="ends">{% for k, t in stages[3:] %}{{ col(k, t) }}{% endfor %}</div></div>{% endblock %}

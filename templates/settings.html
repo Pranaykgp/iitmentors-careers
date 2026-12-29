@@ -1,24 +1,21 @@
-{% extends "base.html" %}{% block title %}Settings{% endblock %}{% block body %}
-<div class="split"><aside class="side"><h3>Settings</h3><p class="meta">Manage your account and integrations</p>
-{% for k, t in [('apply','Apply settings'),('email','Email integrations'),('billing','Plans & billing'),('account','Account')] %}<a class="{{ 'on' if sec==k }}" href="{{ url_for('settings', s=k) }}">{{ t }}</a>{% endfor %}
-<a href="{{ url_for('profile') }}">Profile & resume</a></aside>
-<section class="card">
-{% if sec=='apply' %}<h2>Apply settings</h2><p class="meta">How your applications are submitted</p>
-<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<div class="setrow"><div><b>Review before submit</b><div class="meta">Applications pause so you can check and edit the answers before they are sent. This is the default.</div></div><span class="badge submitted">ON</span></div>
-<div class="setrow"><div><b>If an employer can't pause for review, send it anyway</b><div class="meta">Many employers' systems can't stop for review. With this on, those applications are sent immediately with the answers from your profile, and you can't check or recall them. They are marked "Sent without review". Turn it off to skip those employers instead.</div></div>
-<label class="consent" style="margin:0"><input type="checkbox" name="skip_review_ok" value="1" {{ 'checked' if u.skip_review_ok }}> Allow</label></div>
-<div class="setrow"><div><b>Daily application limit</b><div class="meta">No more than this many applications start per day (1 to 50).</div></div>
-<input name="daily_cap" type="number" min="1" max="50" value="{{ u.daily_cap or 10 }}" style="max-width:100px"></div>
-<p><button class="btn sm">Save</button></p></form>
-{% elif sec=='email' %}<h2>Email integrations</h2><p class="meta">Capture verification codes and links from your job applications.</p>
-<p>Gmail is managed on your <a href="{{ url_for('profile') }}">profile page</a>. Only job-related emails are used, and you can disconnect at any time.</p>
-{% elif sec=='billing' %}<h2>Plans &amp; billing</h2><p class="meta">Pay only for applications you send. 1 credit = 1 application. Failed or rejected applications are refunded.</p>
-<div class="row">{% for n, price, c in packs %}<div class="pack"><div>{{ n }}</div><b>₹{{ price }}</b><div class="meta">{{ c }} applications</div></div>{% endfor %}</div>
-<p><a class="btn sm" href="{{ url_for('credits') }}">Credits &amp; history</a></p>
-{% else %}<h2>Account</h2><p class="meta">Signed in as <b>{{ u.email }}</b></p>
-<div class="danger" style="border:1px solid #fecaca;border-radius:14px;padding:16px"><h3 style="margin-top:0">Delete my account</h3>
-<p class="meta">Erases your profile, resume, applications and credits here, and your Gmail access, inbox and saved passwords at our application partner. Applications already sent can't be recalled. This can't be undone.</p>
-<form method="post" action="{{ url_for('delete_account') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<label>Type your email to confirm</label><input name="confirm" autocomplete="off" required><p><button class="btn red sm">Delete everything</button></p></form></div>{% endif %}
-</section></div>{% endblock %}
+{% extends "base.html" %}{% from "_icons.html" import ico %}{% from "_packs.html" import balance, packs_row %}{% block title %}Settings{% endblock %}{% block pagehead %}{% endblock %}
+{% macro head(icon, title, note) %}<header><span class="tile">{{ ico(icon) }}</span><div><h2>{{ title }}</h2><p>{{ note }}</p></div></header>{% endmacro %}
+{% block body %}<div class="prof"><aside><div class="idcard"><span class="ring gear" aria-hidden="true">{{ ico('settings') }}</span><div><h1>Settings</h1><p>{{ u.email }}</p></div></div>
+<nav class="steps" aria-label="Settings">{% for k, t, i in [('apply','Applying','sent'),('email','Email','mail'),('billing','Plans and credits','credits'),('account','Account','profile')] %}<a href="{{ url_for('settings', s=k) }}" {{ 'aria-current=page' if sec==k }}>{{ ico(i) }}{{ t }}</a>{% endfor %}</nav></aside>
+<div class="pmain">
+{% if sec=='apply' %}<form class="panel sect edge" method="post" data-dirty><input type="hidden" name="csrf" value="{{ csrf_token() }}">{{ head('sent','Applying','How your applications are sent.') }}
+<div class="opts"><div class="opt"><span class="tile">{{ ico('eye') }}</span><div><b>You review before we send</b><p>Whenever the employer's form can pause, you check and edit the answers first.</p></div><span class="always">{{ ico('check') }}On</span></div>
+<label class="opt"><span class="tile">{{ ico('auto') }}</span><div><b>Send anyway if a form can't pause</b><p>Many employers' forms can't stop for review. With this on, those are sent straight away using your profile, and you can't check or recall them. They're marked "Sent without review". Turn it off to skip those employers.</p></div><span class="switch"><input type="checkbox" name="skip_review_ok" value="1" {{ 'checked' if u.skip_review_ok }}></span></label>
+<div class="opt"><span class="tile">{{ ico('gauge') }}</span><div><b id="cap-l">Daily limit</b><p>The most applications we start in one day, from 1 to 50.</p></div><div class="stepper" data-stepper><button type="button" aria-label="Fewer" hidden>−</button><input name="daily_cap" type="number" min="1" max="50" value="{{ u.daily_cap or 10 }}" aria-labelledby="cap-l"><button type="button" aria-label="More" hidden>+</button></div></div></div>
+<div class="pfoot"><span data-state>Changes apply to your next application.</span><button class="btn">Save settings</button></div></form>
+{% elif sec=='email' %}<section class="panel sect">{{ head('mail','Email','Some employers email you a code while we apply. Gmail lets us read it for you.') }}
+<div class="opts"><div class="opt"><span class="tile">{{ ico('mail') }}</span><div><b>Gmail</b><p>Only job-related emails are used, and you can disconnect at any time.</p></div>{% if has_gmail %}<a class="btn sm" href="{{ url_for('profile') }}#gmail">Manage Gmail</a>{% else %}<span class="always off">Not available in this mode</span>{% endif %}</div></div></section>
+{% elif sec=='billing' %}<section class="panel sect">{{ head('credits','Plans and credits','Pay only for the applications you send.') }}
+{{ balance(bal) }}{{ packs_row(packs) }}<p class="morelink"><a href="{{ url_for('credits') }}">See credit history{{ ico('arrow') }}</a></p></section>
+{% else %}<section class="panel sect">{{ head('profile','Account','Your sign-in and your data.') }}
+<div class="opts"><div class="opt"><span class="tile">{{ ico('mail') }}</span><div><b>{{ u.email }}</b><p>The email you sign in with.</p></div><a class="btn sm plain" href="{{ url_for('logout') }}">Sign out</a></div>
+<div class="opt"><span class="tile">{{ ico('file') }}</span><div><b>Name, resume and answers</b><p>Everything we use to fill in applications.</p></div><a class="btn sm plain" href="{{ url_for('profile') }}">Open profile</a></div>
+<details class="opt del"><summary><span class="tile">{{ ico('trash') }}</span><div><b>Delete my account</b><p>Erase your account and all your data for good.</p></div><i class="chev" aria-hidden="true"></i></summary>
+<form method="post" action="{{ url_for('delete_account') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><p>This erases your profile, resume, applications and credits here, and your Gmail access, inbox and saved passwords at our application partner. Applications already sent can't be recalled. <b>This can't be undone.</b></p>
+<label for="in-confirm">Type your email to confirm</label><input id="in-confirm" name="confirm" autocomplete="off" required><button class="btn red">Delete everything</button></form></details></div></section>{% endif %}
+</div></div>{% endblock %}

@@ -1,7 +1,6 @@
-{% extends "base.html" %}{% block title %}Credits{% endblock %}{% block body %}
-<div class="card"><h2>Credits: {{ bal }}</h2><p class="meta">1 credit = 1 application. Failed or rejected applications are refunded automatically.</p>
-<div class="row">{% for n, price, c in packs %}<div class="pack {{ 'pop' if loop.index==2 }}">{% if loop.index==2 %}<span class="ribbon">Most popular</span>{% endif %}<div>{{ n }}</div><b>₹{{ price }}</b><div class="meta">{{ c }} applications · ₹{{ (price / c)|round(1) }} each</div>
-<p><button class="btn sm ghost" disabled>Payments coming soon</button></p></div>{% endfor %}</div>
-{% if dev %}<form method="post" action="{{ url_for('credits_test') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><p><button class="btn sm ghost">DEV: add 10 test credits</button></p></form>{% endif %}</div>
-<div class="card"><h2>History</h2><table><tr><th>When</th><th>Change</th><th>Reason</th></tr>
-{% for r in rows %}<tr><td>{{ r.created }}</td><td>{{ '%+d' % r.amount }}</td><td>{{ r.reason }}</td></tr>{% endfor %}</table></div>{% endblock %}
+{% extends "base.html" %}{% from "_icons.html" import ico %}{% from "_packs.html" import balance, packs_row %}{% block title %}Credits{% endblock %}{% block pagehead %}{% endblock %}
+{% set months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
+{% set REASONS = {'free_trial':'Free credits to start','apply_reserved':'Application started','rejected_refund':'Refund: you cancelled an application','apply_failed_refund':'Refund: an application failed','start_failed_refund':"Refund: an application couldn't start",'dev_test_credits':'Test credits'} %}
+{% block body %}<div class="credits"><section class="panel sect">{{ balance(bal) }}<h2>Get more credits</h2>{{ packs_row(packs) }}
+{% if dev %}<form method="post" action="{{ url_for('credits_test') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm ghost">DEV: add 10 test credits</button></form>{% endif %}</section>
+<section class="panel sect"><h2>History</h2><ul class="ledger">{% for r in rows %}<li><span class="tile {{ 'in' if r.amount>0 }}">{{ ico('plus' if r.amount>0 else 'sent') }}</span><span><b>{{ REASONS.get(r.reason, r.reason.replace('_',' ')|capitalize) }}</b>{{ months[r.created[5:7]|int - 1] }} {{ r.created[8:10]|int }}, {{ r.created[11:16] }} UTC</span><b class="{{ 'in' if r.amount>0 }}">{{ '%+d' % r.amount }}</b></li>{% else %}<li class="meta">Nothing yet.</li>{% endfor %}</ul></section></div>{% endblock %}

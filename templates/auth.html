@@ -1,12 +1,21 @@
-{% extends "base.html" %}{% block title %}Sign in{% endblock %}{% block body %}
-<div class="authwrap"><section class="hero"><a class="logo" href="/"><b>IIT</b> Mentors<small>CAREER ENGINE</small></a>
-<h1>Apply to US jobs, <em>faster.</em></h1><p>Find roles that fit you, review every application, and let us fill the forms. Built for IIT students and graduates.</p>
-<ul><li><i>✓</i><span><b>Matched to you</b><br>Jobs ranked by your roles, skills and level.</span></li>
-<li><i>✓</i><span><b>You stay in control</b><br>Review every application before it is sent.</span></li>
-<li><i>✓</i><span><b>Pay per application</b><br>1 credit = 1 application. Failed ones are refunded.</span></li></ul></section>
-<section class="formside"><div class="formcard"><h2>Welcome</h2><p class="meta">Sign in, or create an account to get free trial credits.</p>
-<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><label>Email</label><input name="email" type="email" required autofocus>
-<label>Password</label><input name="password" type="password" minlength="6" required>
-<p><button class="btn" name="action" value="login">Sign in</button></p>
-<p style="text-align:center;margin:0" class="meta">New here?</p>
-<p><button class="btn ghost" name="action" value="signup">Create account</button></p></form></div></section></div>{% endblock %}
+{% extends "base.html" %}{% from "_logo.html" import logo %}{% from "_icons.html" import ico %}{% block title %}US jobs that fit your visa{% endblock %}
+{% macro sheet(id, title, note, action, button, other, ask, otherlabel, auto) %}<div popover id="{{ id }}" class="modal authm"><h2>{{ title }}</h2><p class="meta">{{ note }}</p>
+<form method="post" action="{{ url_for('auth') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><label for="{{ id }}-email">Email</label><input id="{{ id }}-email" name="email" type="email" autocomplete="email" required autofocus>
+<label for="{{ id }}-pw">Password</label><input id="{{ id }}-pw" name="password" type="password" minlength="6" autocomplete="{{ auto }}" required>{% if action=='signup' %}<p class="meta">At least 6 characters.</p>{% endif %}
+<button class="btn" name="action" value="{{ action }}">{{ button }}</button></form><p class="swap">{{ ask }} <button type="button" class="linkish" popovertarget="{{ other }}">{{ otherlabel }}</button></p></div>{% endmacro %}
+{% block body %}<div class="home">
+<header class="hnav">{{ logo('/') }}<div class="tools"><button type="button" class="themebtn" id="themebtn" aria-label="Toggle dark mode" title="Dark / light">{{ ico('sun','sun') }}{{ ico('moon','moon') }}</button><button type="button" class="btn plain" popovertarget="signin">Sign in</button></div></header>
+{{ sheet('signin','Welcome back','Sign in to see your matches.','login','Sign in','signup','New here?','Create an account','current-password') }}
+{{ sheet('signup','Create your account','You get ' ~ free ~ ' free credit' ~ ('s' if free!=1 else '') ~ ' to try it. No card needed.','signup','Create account','signin','Already have one?','Sign in','new-password') }}
+<main id="main">
+<section class="hhero"><div class="hcopy"><h1>Stop applying to jobs that <em>won't sponsor you.</em></h1>
+<p>Tell us your visa. We find US jobs open to it and apply for you.</p>
+<button type="button" class="btn big" popovertarget="signup">Create free account</button></div>
+<figure class="pick3" aria-label="Example: two jobs with no visa sponsorship are crossed out. One that sponsors visas is applied to."><div aria-hidden="true">
+{% for t, c, tone, ok in [('Business Analyst','No sponsorship',1,0),('Data Engineer','No sponsorship',2,0),('Software Engineer','Sponsors visas',0,1)] %}<div class="jr {{ 'yes' if ok else 'no' }}" style="--k:{{ loop.index0 }}"><span class="mono t{{ tone }}">{{ t[0] }}</span><span class="jt"><b>{{ t }}</b>{{ c }}</span>{% if ok %}<em>{{ ico('check') }}Applied</em>{% endif %}</div>{% endfor %}</div></figure></section>
+<ol class="three">{% for t, d in [('Tell us about you','Your visa, resume and roles.'),('We find jobs that fit','Jobs that won\'t sponsor you are left out.'),('We apply for you','With your resume rewritten for each job.')] %}<li><b>{{ t }}</b><p>{{ d }}</p></li>{% endfor %}</ol>
+</main><footer class="xfoot">You need a US address to apply.</footer></div>
+<script>(function(){var k="authm",s;try{s=sessionStorage.getItem(k);sessionStorage.removeItem(k)}catch(e){}
+document.querySelectorAll(".authm form").forEach(function(f){f.addEventListener("submit",function(){try{sessionStorage.setItem(k,f.parentNode.id)}catch(e){}})});
+document.querySelectorAll(".swap button").forEach(function(b){b.addEventListener("click",function(){b.closest(".authm").hidePopover()})});
+var err=document.querySelector(".authflash .error"),m=document.getElementById(s==="signup"?s:"signin");if(err&&m.showPopover){m.querySelector(".meta").after(err);m.showPopover()}})()</script>{% endblock %}
